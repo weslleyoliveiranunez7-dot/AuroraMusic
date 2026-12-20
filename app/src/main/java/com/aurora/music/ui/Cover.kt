@@ -1,13 +1,9 @@
 package com.aurora.music.ui
 
-import android.content.ContentResolver
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
-import android.os.Build
 import android.util.LruCache
-import android.util.Size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
@@ -41,42 +37,16 @@ object CoverLoader {
 
     suspend fun load(context: Context, track: Track, px: Int): CoverData {
         cache.get(track.id)?.let { return it }
-        val data = withContext(Dispatchers.IO) { decode(context.contentResolver, track, px) }
+        val data = withContext(Dispatchers.IO) { decode(track, px) }
         cache.put(track.id, data) // guarda também "sem capa" para não tentar de novo
         return data
     }
 
-    private fun decode(resolver: ContentResolver, track: Track, px: Int): CoverData {
-        val raw: Bitmap? = runCatching {
-            if (Build.VERSION.SDK_INT >= 29) {
-                resolver.loadThumbnail(track.uri, Size(px, px), null)
-            } else {
-                decodeLegacy(resolver, track.artworkUri, px)
-            }
-        }.getOrNull()
-        if (raw == null) return CoverData(null, null, DEFAULT_ACCENT)
-
-        // Bitmaps de hardware não permitem getPixels/escala.
-        val src = if (raw.config == Bitmap.Config.HARDWARE) {
-            raw.copy(Bitmap.Config.ARGB_8888, false) ?: return CoverData(null, null, DEFAULT_ACCENT)
-        } else {
-            raw
-        }
+    private fun decode(track: Track, px: Int): CoverData {
+        val src = track.coverUri?.path?.let { decodeSampled(it, px) }
+            ?: return CoverData(null, null, DEFAULT_ACCENT)
         val small = Bitmap.createScaledBitmap(src, 32, 32, true)
-        return CoverData(
-            image = src.asImageBitmap(),
-            soft = small.asImageBitmap(),
-            accent = accentOf(small),
-        )
-    }
-
-    private fun decodeLegacy(resolver: ContentResolver, uri: Uri, px: Int): Bitmap? {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        var sample = 1
-        while (bounds.outWidth > 0 && bounds.outWidth / (sample * 2) >= px) sample *= 2
-        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-        return resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        return CoverData(src.asImageBitmap(), small.asImageBitmap(), accentOf(small))
     }
 
     /** Cor de destaque: matiz mais presente (ponderado por saturação e brilho), com brilho/saturação garantidos. */
@@ -125,3 +95,12 @@ fun rememberCover(track: Track?, px: Int): State<CoverData?> {
         value = if (track == null) null else CoverLoader.get(track.id) ?: CoverLoader.load(context, track, px)
     }
 }
+
+/** Decodifica já no tamanho necessário (nunca a imagem cheia). */
+internal fun decodeSampled(path: String, px: Int): Bitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    var sample = 1
+    while (bounds.outWidth > 0 && bounds.outWidth / (sample * 2) >= px) sample *= 2
+    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+}.getOrNull()

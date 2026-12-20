@@ -1,8 +1,6 @@
 package com.aurora.music.ui
 
-import android.os.Build
 import android.util.LruCache
-import android.util.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -24,90 +22,90 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aurora.music.data.PlaylistEntity
 import com.aurora.music.library.Track
+import com.aurora.music.ui.theme.Sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private val Accent = Color(0xFFB794FF)
-private val Pink = Color(0xFFFF5C8A)
-
-/** Lista de faixas. Vive na camada de fundo: rola POR BAIXO das barras de vidro. */
+/** Lista de faixas estilo Spotify: capa quadrada pequena, título, artista, coração e menu. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LibraryList(
     tracks: List<Track>,
     currentMediaId: String?,
     favoriteIds: Set<Long>,
-    contentPadding: PaddingValues,
     onTrackClick: (Int) -> Unit,
     onFavoriteClick: (Track) -> Unit,
-    onTrackLongClick: (Track) -> Unit,
+    onMore: (Track) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    header: (@Composable () -> Unit)? = null,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
-        itemsIndexed(tracks, key = { _, t -> t.id }) { index, track ->
+    LazyColumn(modifier.fillMaxSize(), contentPadding = contentPadding) {
+        if (header != null) item(key = "header", contentType = "header") { header() }
+        itemsIndexed(tracks, key = { _, t -> t.id }, contentType = { _, _ -> "track" }) { index, track ->
             val current = track.id.toString() == currentMediaId
             val favorite = track.id in favoriteIds
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .combinedClickable(
-                        onClick = { onTrackClick(index) },
-                        onLongClick = { onTrackLongClick(track) },
-                    )
-                    .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                    .combinedClickable(onClick = { onTrackClick(index) }, onLongClick = { onMore(track) })
+                    .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TrackArtwork(track, 54.dp)
-                Spacer(Modifier.width(14.dp))
+                TrackArtwork(track, 48.dp)
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         track.title,
-                        color = if (current) Accent else Color.White,
+                        color = if (current) Sp.Green else Color.White,
                         fontSize = 16.sp,
-                        fontWeight = if (current) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
                         listOfNotNull(track.artist, track.album).joinToString(" • ").ifEmpty { "Artista desconhecido" },
-                        color = Color.White.copy(alpha = 0.6f),
+                        color = Sp.Dim,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(formatTime(track.durationMs), color = Color.White.copy(alpha = 0.5f), fontSize = 12.sp)
                 IconButton(onClick = { onFavoriteClick(track) }) {
                     Icon(
                         if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                         contentDescription = if (favorite) "Remover dos favoritos" else "Favoritar",
-                        tint = if (favorite) Pink else Color.White.copy(alpha = 0.55f),
+                        tint = if (favorite) Sp.Green else Sp.Dim,
                         modifier = Modifier.size(22.dp),
                     )
+                }
+                IconButton(onClick = { onMore(track) }) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = "Mais opções", tint = Sp.Dim, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -119,44 +117,27 @@ fun LibraryList(
 fun PlaylistList(
     playlists: List<PlaylistEntity>,
     counts: Map<Long, Int>,
-    contentPadding: PaddingValues,
     onOpen: (PlaylistEntity) -> Unit,
     onLongClick: (PlaylistEntity) -> Unit,
 ) {
-    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = contentPadding) {
+    LazyColumn(Modifier.fillMaxSize()) {
         items(playlists, key = { it.id }) { p ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .combinedClickable(onClick = { onOpen(p) }, onLongClick = { onLongClick(p) })
-                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
-                    modifier = Modifier
-                        .size(54.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF06B6D4), Color(0xFF7C3AED)))),
+                    Modifier.size(56.dp).clip(RoundedCornerShape(4.dp)).background(Sp.Chip),
                     contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.QueueMusic, null, tint = Color.White, modifier = Modifier.size(26.dp))
-                }
-                Spacer(Modifier.width(14.dp))
+                ) { Icon(Icons.Rounded.QueueMusic, null, tint = Sp.Dim, modifier = Modifier.size(28.dp)) }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(
-                        p.name,
-                        color = Color.White,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(p.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val n = counts[p.id] ?: 0
-                    Text(
-                        if (n == 1) "1 música" else "$n músicas",
-                        color = Color.White.copy(alpha = 0.6f),
-                        fontSize = 13.sp,
-                    )
+                    Text("Playlist • ${if (n == 1) "1 música" else "$n músicas"}", color = Sp.Dim, fontSize = 13.sp)
                 }
             }
         }
@@ -164,45 +145,41 @@ fun PlaylistList(
 }
 
 @Composable
-private fun TrackArtwork(track: Track, size: Dp) {
-    val context = LocalContext.current
+fun EmptyMessage(text: String) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(text, color = Sp.Dim, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(32.dp))
+    }
+}
+
+/** Capa quadrada. Miniaturas pequenas, em cache; sem capa mostra o ícone de nota (como o Spotify). */
+@Composable
+fun TrackArtwork(track: Track?, size: Dp, corner: Dp = 4.dp) {
     val px = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap: State<ImageBitmap?> = produceState(
-        initialValue = ArtworkCache.get(track.id),
-        key1 = track.id,
-    ) {
-        if (value == null) value = ArtworkCache.load(context.contentResolver, track, px)
+    val bmp by produceState<ImageBitmap?>(track?.let { ArtworkCache.get(it.id, px) }, track?.id, px) {
+        value = if (track == null) null else ArtworkCache.get(track.id, px) ?: ArtworkCache.load(track, px)
     }
     Box(
-        modifier = Modifier
-            .size(size)
-            .clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF4C1D95), Color(0xFFBE185D)))),
+        Modifier.size(size).clip(RoundedCornerShape(corner)).background(Sp.Chip),
         contentAlignment = Alignment.Center,
     ) {
-        val img = bitmap.value
+        val img = bmp
         if (img != null) {
             Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
-            Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(24.dp))
+            Icon(Icons.Rounded.MusicNote, null, tint = Sp.Dim, modifier = Modifier.size(size / 2))
         }
     }
 }
 
-/** Miniaturas já no tamanho da tela (nunca decodifica a capa cheia). */
 private object ArtworkCache {
-    private val cache = LruCache<Long, ImageBitmap>(120)
-    private val missing = HashSet<Long>()
+    private val cache = LruCache<String, ImageBitmap>(160)
 
-    fun get(id: Long): ImageBitmap? = cache.get(id)
+    fun get(id: Long, px: Int): ImageBitmap? = cache.get("$id:$px")
 
-    suspend fun load(resolver: android.content.ContentResolver, track: Track, px: Int): ImageBitmap? {
-        if (Build.VERSION.SDK_INT < 29) return null
-        synchronized(missing) { if (track.id in missing) return null }
-        val bmp = withContext(Dispatchers.IO) {
-            runCatching { resolver.loadThumbnail(track.uri, Size(px, px), null) }.getOrNull()
-        }?.asImageBitmap()
-        if (bmp != null) cache.put(track.id, bmp) else synchronized(missing) { missing += track.id }
-        return bmp
+    suspend fun load(track: Track, px: Int): ImageBitmap? {
+        val path = track.coverUri?.path ?: return null
+        val img = withContext(Dispatchers.IO) { decodeSampled(path, px)?.asImageBitmap() } ?: return null
+        cache.put("${track.id}:$px", img)
+        return img
     }
 }
