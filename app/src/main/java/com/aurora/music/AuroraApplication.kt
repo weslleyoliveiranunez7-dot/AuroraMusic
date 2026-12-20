@@ -3,9 +3,12 @@ package com.aurora.music
 import android.app.Application
 import com.aurora.music.ambient.AmbientSettings
 import com.aurora.music.crash.CrashLogger
+import com.aurora.music.library.LibraryRepository
 import com.aurora.music.playback.AudioSettings
 
 class AuroraApplication : Application() {
+    val library by lazy { LibraryRepository(this) }
+
     override fun onCreate() {
         super.onCreate()
         CrashLogger.install(this)
