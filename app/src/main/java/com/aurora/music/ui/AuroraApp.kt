@@ -1,6 +1,7 @@
 package com.aurora.music.ui
 
 import androidx.activity.compose.BackHandler
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -26,9 +27,11 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.History
@@ -64,12 +67,16 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aurora.music.ambient.AmbientSettings
 import com.aurora.music.data.MusicRepository
 import com.aurora.music.library.Track
 import com.aurora.music.playback.PlaybackUiState
 import com.aurora.music.playback.SleepTimer
+import com.aurora.music.ui.ambient.AmbientScreen
+import com.aurora.music.ui.ambient.AmbientSettingsDialog
 import com.aurora.music.ui.glass.GlassBar
 import com.aurora.music.ui.glass.GlassButton
 import dev.chrisbanes.haze.HazeState
@@ -102,7 +109,9 @@ fun AuroraApp(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
+    ambientFlat: Boolean = false,
 ) {
+    val context = LocalContext.current
     val haze = rememberHazeState()
     val scope = rememberCoroutineScope()
 
@@ -110,6 +119,23 @@ fun AuroraApp(
     var query by rememberSaveable { mutableStateOf("") }
     var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
     var dialog by remember { mutableStateOf<AppDialog?>(null) }
+    var showEq by rememberSaveable { mutableStateOf(false) }
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
+    var showAmbientSettings by rememberSaveable { mutableStateOf(false) }
+
+    // Tela de descanso: liga ao deitar o celular tocando; "sair" vale até pegar o celular de novo.
+    val ambientEnabled = AmbientSettings.enabled
+    var ambientOn by remember { mutableStateOf(false) }
+    var ambientDismissed by remember { mutableStateOf(false) }
+    var ambientPreview by remember { mutableStateOf(false) }
+    LaunchedEffect(ambientFlat, ambientEnabled, state.isPlaying) {
+        if (!ambientFlat || !ambientEnabled) {
+            ambientOn = false
+            ambientDismissed = false
+        } else if (state.isPlaying && !ambientDismissed) {
+            ambientOn = true
+        }
+    }
 
     val favoriteIds by repository.favoriteIds.collectAsState(initial = emptyList())
     val historyIds by repository.historyIds.collectAsState(initial = emptyList())
@@ -180,7 +206,7 @@ fun AuroraApp(
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             AuroraBackground()
             when {
-                tab == 0 -> NowPlayingArt(state)
+                tab == 0 -> NowPlayingArt(state, currentTrack)
 
                 tab == 3 && openPlaylistId == null -> PlaylistList(
                     playlists = playlists,
@@ -226,12 +252,20 @@ fun AuroraApp(
                             modifier = Modifier.padding(horizontal = 12.dp),
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
-                    GlassButton(haze, { dialog = AppDialog.Sleep }, "Temporizador de sono", size = 56.dp) {
+                    Spacer(Modifier.width(8.dp))
+                    GlassButton(haze, { showEq = true }, "Equalizador", size = 44.dp) {
+                        Icon(Icons.Rounded.Equalizer, contentDescription = null)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    GlassButton(haze, { dialog = AppDialog.Sleep }, "Temporizador de sono", size = 44.dp) {
                         Icon(Icons.Rounded.Bedtime, contentDescription = null)
                     }
-                    Spacer(Modifier.width(10.dp))
-                    GlassButton(haze, onAddFiles, "Adicionar arquivos de áudio", size = 56.dp) {
+                    Spacer(Modifier.width(6.dp))
+                    GlassButton(haze, { showAmbientSettings = true }, "Tela de descanso", size = 44.dp) {
+                        Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    GlassButton(haze, onAddFiles, "Adicionar arquivos de áudio", size = 44.dp) {
                         Icon(Icons.Rounded.FolderOpen, contentDescription = null)
                     }
                 }
@@ -364,6 +398,7 @@ fun AuroraApp(
                     isFavorite = currentTrack?.let { it.id in favoriteSet } == true,
                     onFavorite = { currentTrack?.let { toggleFavorite(it) } },
                     onAddToPlaylist = { currentTrack?.let { dialog = AppDialog.AddToPlaylist(it) } },
+                    onLyrics = { showLyrics = true },
                 )
             } else if (state.hasMedia) {
                 MiniPlayer(haze, state, onOpen = { tab = 0 }, onToggle = onToggle, onNext = onNext)
@@ -406,7 +441,48 @@ fun AuroraApp(
                 }
             }
         }
+
+        // CAMADA 3 — letras e equalizador (painel deslizante por cima de tudo, sem vidro)
+        LyricsPanel(
+            visible = showLyrics,
+            track = currentTrack,
+            accent = currentTrack?.let { CoverLoader.get(it.id)?.accent } ?: CoverLoader.DEFAULT_ACCENT,
+            isPlaying = state.isPlaying,
+            positionProvider = positionProvider,
+            onSeek = onSeek,
+            onDismiss = { showLyrics = false },
+        )
+        EqualizerSheet(
+            visible = showEq,
+            accent = currentTrack?.let { CoverLoader.get(it.id)?.accent } ?: CoverLoader.DEFAULT_ACCENT,
+            onDismiss = { showEq = false },
+        )
+
+        // CAMADA 4 — tela de descanso (por cima de tudo)
+        AmbientScreen(
+            visible = (ambientOn || ambientPreview) && currentTrack != null,
+            track = currentTrack,
+            state = state,
+            positionProvider = positionProvider,
+            onToggle = onToggle,
+            onNext = onNext,
+            onPrevious = onPrevious,
+            onClose = {
+                ambientOn = false
+                ambientPreview = false
+                ambientDismissed = true
+            },
+        )
     }
+
+    AmbientSettingsDialog(
+        visible = showAmbientSettings,
+        onDismiss = { showAmbientSettings = false },
+        onPreview = {
+            if (currentTrack != null) ambientPreview = true
+            else Toast.makeText(context, "Toque uma música da Biblioteca primeiro", Toast.LENGTH_SHORT).show()
+        },
+    )
 
     // Diálogos
     when (val d = dialog) {
