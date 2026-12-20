@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import com.aurora.music.library.Track
+import com.aurora.music.online.LrcLib
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -47,6 +48,13 @@ class LyricsStore(context: Context) {
                 if (raw != null) {
                     source = "pasta de letras"
                     save(track.id, raw, source)
+                } else if (track.uri.scheme == "aurora") {
+                    // Música online: letra sincronizada do LRCLIB (fica salva depois da primeira vez).
+                    raw = LrcLib.find(track.title, track.artist, (track.durationMs / 1000).toInt())
+                    if (raw != null) {
+                        source = "LRCLIB"
+                        save(track.id, raw, source)
+                    }
                 }
             }
         }
