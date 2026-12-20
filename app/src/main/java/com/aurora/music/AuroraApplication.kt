@@ -4,6 +4,7 @@ import android.app.Application
 import com.aurora.music.ambient.AmbientSettings
 import com.aurora.music.crash.CrashLogger
 import com.aurora.music.library.LibraryRepository
+import com.aurora.music.online.OnlineStore
 import com.aurora.music.playback.AudioSettings
 
 class AuroraApplication : Application() {
@@ -14,5 +15,6 @@ class AuroraApplication : Application() {
         CrashLogger.install(this)
         AudioSettings.init(this)
         AmbientSettings.init(this)
+        OnlineStore.init(this)
     }
 }

@@ -22,6 +22,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.aurora.music.ambient.AmbientSettings
+import com.aurora.music.online.OnlineSettings
 import com.aurora.music.ambient.FlatDetector
 import com.aurora.music.crash.CrashLogger
 import com.aurora.music.crash.CrashScreen
@@ -108,8 +109,8 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        if (!lib.hasFolder) {
-            FolderSetupScreen(onPick = { folderPicker.launch(null) })
+        if (!lib.hasFolder && !OnlineSettings.skipFolder) {
+            FolderSetupScreen(onPick = { folderPicker.launch(null) }, onSkip = { OnlineSettings.setSkipFolder(true) })
         } else {
             AuroraApp(
                 state = state,
