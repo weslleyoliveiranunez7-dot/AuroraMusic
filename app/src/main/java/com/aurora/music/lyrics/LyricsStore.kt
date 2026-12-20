@@ -38,10 +38,16 @@ class LyricsStore(context: Context) {
         var raw = raw(track.id)
         var source = prefs.getString("src_${track.id}", null) ?: "salva no aparelho"
         if (raw == null && !prefs.getBoolean("skip_${track.id}", false)) {
-            raw = findInFolder(track)
-            if (raw != null) {
-                source = "pasta de letras"
-                save(track.id, raw, source)
+            val beside = track.lrcUri?.let { readText(it) } // .lrc ao lado do áudio (lido ao vivo)
+            if (beside != null) {
+                raw = beside
+                source = "arquivo .lrc da pasta"
+            } else {
+                raw = findInFolder(track)
+                if (raw != null) {
+                    source = "pasta de letras"
+                    save(track.id, raw, source)
+                }
             }
         }
         if (raw == null) return@withContext LyricsState.None
