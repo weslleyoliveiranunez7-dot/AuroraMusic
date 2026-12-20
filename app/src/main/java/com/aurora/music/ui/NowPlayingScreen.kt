@@ -21,9 +21,12 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -100,6 +103,9 @@ fun NowPlayingControls(
     onNext: () -> Unit,
     onPrevious: () -> Unit,
     onSeek: (Long) -> Unit,
+    isFavorite: Boolean,
+    onFavorite: () -> Unit,
+    onAddToPlaylist: () -> Unit,
 ) {
     var position by remember { mutableLongStateOf(0L) }
     var dragging by remember { mutableStateOf(false) }
@@ -150,20 +156,37 @@ fun NowPlayingControls(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            GlassButton(haze, onPrevious, "Faixa anterior", size = 60.dp) {
-                Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(30.dp))
+            GlassButton(
+                haze, onFavorite,
+                if (isFavorite) "Remover dos favoritos" else "Favoritar",
+                size = 44.dp,
+            ) {
+                Icon(
+                    if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    null,
+                    Modifier.size(22.dp),
+                    tint = if (isFavorite) Color(0xFFFF5C8A) else Color.White,
+                )
             }
-            Spacer(Modifier.width(20.dp))
-            GlassButton(haze, onToggle, if (state.isPlaying) "Pausar" else "Tocar", size = 84.dp, glow = 1.5f) {
+            Spacer(Modifier.width(10.dp))
+            GlassButton(haze, onPrevious, "Faixa anterior", size = 52.dp) {
+                Icon(Icons.Rounded.SkipPrevious, null, Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            GlassButton(haze, onToggle, if (state.isPlaying) "Pausar" else "Tocar", size = 80.dp, glow = 1.5f) {
                 Icon(
                     if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     null,
-                    Modifier.size(44.dp),
+                    Modifier.size(42.dp),
                 )
             }
-            Spacer(Modifier.width(20.dp))
-            GlassButton(haze, onNext, "Próxima faixa", size = 60.dp) {
-                Icon(Icons.Rounded.SkipNext, null, Modifier.size(30.dp))
+            Spacer(Modifier.width(10.dp))
+            GlassButton(haze, onNext, "Próxima faixa", size = 52.dp) {
+                Icon(Icons.Rounded.SkipNext, null, Modifier.size(28.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            GlassButton(haze, onAddToPlaylist, "Adicionar à playlist", size = 44.dp) {
+                Icon(Icons.Rounded.PlaylistAdd, null, Modifier.size(22.dp))
             }
         }
     }
