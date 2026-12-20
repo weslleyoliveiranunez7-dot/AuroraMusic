@@ -36,7 +36,6 @@ class MediaStoreRepository(private val context: Context) {
                 val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                 val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-                val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
                 val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
                 while (c.moveToNext()) {
                     val id = c.getLong(idCol)
@@ -46,7 +45,6 @@ class MediaStoreRepository(private val context: Context) {
                         title = c.getString(titleCol)?.takeIf { it.isNotBlank() } ?: "Faixa sem título",
                         artist = c.getString(artistCol).cleanUnknown(),
                         album = c.getString(albumCol).cleanUnknown(),
-                        albumId = c.getLong(albumIdCol),
                         durationMs = c.getLong(durCol),
                     )
                 }
