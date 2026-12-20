@@ -31,12 +31,15 @@ object AmbientSettings {
     private val lightsState = mutableStateOf(true)
     private val saverState = mutableStateOf(true)
     private val styleState = mutableStateOf(AmbientStyle.MIX)
+    private val clipState = mutableStateOf(false)
 
     val enabled: Boolean get() = enabledState.value
     val showClock: Boolean get() = clockState.value
     val lights: Boolean get() = lightsState.value
     val saver: Boolean get() = saverState.value
     val style: AmbientStyle get() = styleState.value
+    /** Mostra o clipe do YouTube no fundo da tela de descanso (músicas online). */
+    val clip: Boolean get() = clipState.value
 
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences("ambient", Context.MODE_PRIVATE)
@@ -46,6 +49,7 @@ object AmbientSettings {
         lightsState.value = p.getBoolean("lights", true)
         saverState.value = p.getBoolean("saver", true)
         styleState.value = AmbientStyle.fromId(p.getString("style", null))
+        clipState.value = p.getBoolean("clip", false)
     }
 
     fun setEnabled(v: Boolean) {
@@ -66,6 +70,11 @@ object AmbientSettings {
     fun setSaver(v: Boolean) {
         saverState.value = v
         prefs?.edit()?.putBoolean("saver", v)?.apply()
+    }
+
+    fun setClip(v: Boolean) {
+        clipState.value = v
+        prefs?.edit()?.putBoolean("clip", v)?.apply()
     }
 
     fun setStyle(s: AmbientStyle) {
