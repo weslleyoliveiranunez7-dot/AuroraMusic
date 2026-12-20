@@ -12,6 +12,10 @@ data class Track(
     val durationMs: Long,
     val coverUri: Uri? = null,
     val lrcUri: Uri? = null,
+    /** Data de modificação do arquivo (ms); 0 se desconhecida (ex.: faixa online). */
+    val addedAt: Long = 0L,
+    /** Gênero como está na tag do arquivo (pode vir como "Rock/Pop" ou "(13)"). */
+    val genre: String? = null,
 ) {
     val artworkUri: Uri? get() = coverUri
 

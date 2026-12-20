@@ -3,6 +3,11 @@ package com.aurora.music.ui
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -19,6 +24,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
@@ -61,6 +72,8 @@ import com.aurora.music.online.VideoHost
 import com.aurora.music.ui.online.OnlineScreen
 import com.aurora.music.playback.PlaybackUiState
 import com.aurora.music.playback.SleepTimer
+import com.aurora.music.smart.Play
+import com.aurora.music.smart.SmartPlaylists
 import com.aurora.music.ui.ambient.AmbientScreen
 import com.aurora.music.ui.ambient.AmbientSettingsDialog
 import com.aurora.music.ui.theme.Sp
@@ -101,6 +114,9 @@ fun AuroraApp(
     var query by rememberSaveable { mutableStateOf("") }
     var chip by rememberSaveable { mutableIntStateOf(0) }
     var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openSmartId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showTop by rememberSaveable { mutableStateOf(false) }
+    var showPostId by rememberSaveable { mutableStateOf<Long?>(null) }
     var dialog by remember { mutableStateOf<AppDialog?>(null) }
     var showNow by rememberSaveable { mutableStateOf(false) }
     var showEq by rememberSaveable { mutableStateOf(false) }
@@ -124,6 +140,7 @@ fun AuroraApp(
 
     val favoriteIds by repository.favoriteIds.collectAsState(initial = emptyList())
     val historyIds by repository.historyIds.collectAsState(initial = emptyList())
+    val plays by repository.plays.collectAsState(initial = emptyList())
     val playlists by repository.playlists.collectAsState(initial = emptyList())
     val entries by repository.playlistEntries.collectAsState(initial = emptyList())
 
@@ -144,8 +161,15 @@ fun AuroraApp(
         val q = query.trim().lowercase()
         if (q.isEmpty()) emptyList() else tracks.filter { it.searchKey.contains(q) }
     }
-    val chipTracks = remember(chip, openPlaylistId, tracks, favoriteIds, historyIds, entries) {
+    val playList = remember(plays) { plays.map { Play(it.trackId, it.playedAt) } }
+    val smart = remember(tracks, trackById, favoriteSet, playList) {
+        SmartPlaylists.build(tracks, trackById, favoriteSet, playList, System.currentTimeMillis())
+    }
+    val top = rememberTop50(playList, trackById)
+    val openSmart = smart.firstOrNull { it.id == openSmartId }
+    val chipTracks = remember(chip, openPlaylistId, openSmart, tracks, favoriteIds, historyIds, entries) {
         when {
+            openSmart != null -> openSmart.tracks
             openPlaylistId != null -> entries.filter { it.playlistId == openPlaylistId }
                 .sortedBy { it.orderIndex }.mapNotNull { trackById[it.trackId] }
             chip == 1 -> favoriteIds.mapNotNull { trackById[it] }
@@ -169,8 +193,10 @@ fun AuroraApp(
     }
     val sleepMinutes = sleepEndsAt?.let { ((it - now + 59_999) / 60_000).coerceAtLeast(1) }
 
-    BackHandler(enabled = !showNow && (tab != 0 || openPlaylistId != null)) {
-        if (openPlaylistId != null) openPlaylistId = null else tab = 0
+    BackHandler(enabled = !showNow && (tab != 0 || openPlaylistId != null || openSmartId != null)) {
+        if (openPlaylistId != null) openPlaylistId = null
+        else if (openSmartId != null) openSmartId = null
+        else tab = 0
     }
 
     fun toggleFavorite(track: Track) {
@@ -179,7 +205,7 @@ fun AuroraApp(
 
     fun moreFor(track: Track) {
         val pid = openPlaylistId
-        dialog = if (tab == 2 && pid != null) AppDialog.RemoveFromPlaylist(pid, track) else AppDialog.AddToPlaylist(track)
+        dialog = if (tab == 2 && pid != null) AppDialog.RemoveFromPlaylist(pid, track) else AppDialog.TrackActions(track)
     }
 
     val accent = currentTrack?.let { CoverLoader.get(it.id)?.accent } ?: CoverLoader.DEFAULT_ACCENT
@@ -205,14 +231,23 @@ fun AuroraApp(
         run {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    when (tab) {
+                    if (showTop) Top50Screen(
+                        top = top,
+                        currentMediaId = state.mediaId,
+                        onClose = { showTop = false },
+                        onPlay = onPlayQueue,
+                        onOpenPost = { showPostId = it },
+                    ) else when (tab) {
                         0 -> if (tracks.isEmpty()) EmptyLibrary(lib, onPickFolder) else HomeScreen(
                             tracks = tracks,
                             recent = recent,
                             onPlay = onPlayQueue,
-                            onFavorites = { chip = 1; openPlaylistId = null; tab = 2 },
-                            onHistory = { chip = 3; openPlaylistId = null; tab = 2 },
+                            onFavorites = { chip = 1; openPlaylistId = null; openSmartId = null; tab = 2 },
+                            onHistory = { chip = 3; openPlaylistId = null; openSmartId = null; tab = 2 },
                             onSettings = { showSettings = true },
+                            smart = smart,
+                            onOpenSmart = { chip = 4; openPlaylistId = null; openSmartId = it.id; tab = 2 },
+                            topSection = { Top50HomeCards(top, onOpenTop = { showTop = true }, onOpenPost = { showPostId = it }) },
                         )
                         1 -> SearchScreen(
                             query = query,
@@ -227,7 +262,7 @@ fun AuroraApp(
                         )
                         2 -> if (tracks.isEmpty()) EmptyLibrary(lib, onPickFolder) else LibraryScreen(
                             chip = chip,
-                            onChip = { chip = it },
+                            onChip = { chip = it; openSmartId = null },
                             tracks = chipTracks,
                             playlists = playlists,
                             counts = playlistCounts,
@@ -240,6 +275,16 @@ fun AuroraApp(
                             onMore = { moreFor(it) },
                             onNewPlaylist = { dialog = AppDialog.NewPlaylist() },
                             onDeletePlaylist = { dialog = AppDialog.DeletePlaylist(it.id, it.name) },
+                            smart = smart,
+                            openSmart = openSmart,
+                            onOpenSmart = { openSmartId = it?.id },
+                            onSaveSmart = { sp ->
+                                scope.launch {
+                                    val id = repository.createPlaylist(sp.name)
+                                    sp.tracks.forEach { repository.addToPlaylist(id, it.id) }
+                                }
+                                Toast.makeText(context, "Salva em Playlists: ${sp.name}", Toast.LENGTH_SHORT).show()
+                            },
                         )
                         else -> OnlineScreen(
                             search = onlineSearch,
@@ -266,7 +311,7 @@ fun AuroraApp(
                         onFavorite = { currentTrack?.let { toggleFavorite(it) } },
                     )
                 }
-                BottomNav(tab) { tab = it; openPlaylistId = null }
+                BottomNav(tab) { tab = it; openPlaylistId = null; openSmartId = null; showTop = false }
             }
         }
 
@@ -303,6 +348,11 @@ fun AuroraApp(
             onDismiss = { showLyrics = false },
         )
         EqualizerSheet(visible = showEq, accent = accent, onDismiss = { showEq = false })
+        showPostId?.let { id ->
+            top.posts.firstOrNull { it.weekKey == id }?.let { post ->
+                Top5Show(post, top, onClose = { showPostId = null }, onPlay = onPlayQueue)
+            }
+        }
         AmbientScreen(
             visible = (ambientOn || ambientPreview) && currentTrack != null,
             track = currentTrack,
@@ -337,6 +387,7 @@ fun AuroraApp(
             onEqualizer = { showEq = true },
             onSleep = { dialog = AppDialog.Sleep },
             onAmbient = { showAmbientSettings = true },
+            onStats = { dialog = AppDialog.Stats },
         )
     }
 
@@ -366,6 +417,32 @@ fun AuroraApp(
             },
             onDismiss = { dialog = null },
         )
+
+        is AppDialog.TrackActions -> TrackActionsDialog(
+            track = d.track,
+            isFavorite = d.track.id in favoriteSet,
+            onPlayNext = {
+                com.aurora.music.playback.PlaybackController.instance?.playNext(d.track)
+                android.widget.Toast.makeText(context, "Vai tocar a seguir", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onAddQueue = {
+                com.aurora.music.playback.PlaybackController.instance?.addToQueue(d.track)
+                android.widget.Toast.makeText(context, "Adicionada à fila", android.widget.Toast.LENGTH_SHORT).show()
+            },
+            onAddPlaylist = { dialog = AppDialog.AddToPlaylist(d.track) },
+            onFavorite = { toggleFavorite(d.track) },
+            onShare = {
+                val text = "Ouvindo ${d.track.title}" + (d.track.artist?.let { " — $it" } ?: "") + " no Panda Music"
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_TEXT, text)
+                }
+                context.startActivity(android.content.Intent.createChooser(send, "Compartilhar").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            },
+            onDismiss = { dialog = null },
+        )
+
+        AppDialog.Stats -> StatsDialog(plays = plays, trackById = trackById, onDismiss = { dialog = null })
 
         is AppDialog.AddToPlaylist -> AddToPlaylistDialog(
             track = d.track,
@@ -405,7 +482,7 @@ fun AuroraApp(
 
 @Composable
 private fun BottomNav(selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Color(0xF2121212)).navigationBarsPadding().padding(vertical = 6.dp)) {
+    Row(Modifier.fillMaxWidth().background(Sp.Bg.copy(alpha = 0.95f)).navigationBarsPadding().padding(vertical = 6.dp)) {
         tabs.forEachIndexed { i, t ->
             val sel = i == selected
             Column(
@@ -414,8 +491,12 @@ private fun BottomNav(selected: Int, onSelect: (Int) -> Unit) {
                     .padding(vertical = 4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(t.icon, null, tint = if (sel) Color.White else Sp.Dim, modifier = Modifier.size(26.dp))
-                Text(t.label, color = if (sel) Color.White else Sp.Dim, fontSize = 11.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal)
+                Box(
+                    Modifier.clip(RoundedCornerShape(50)).background(if (sel) Sp.Green.copy(alpha = 0.22f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 4.dp),
+                ) {
+                    Icon(t.icon, null, tint = if (sel) Sp.Green else Sp.Dim, modifier = Modifier.size(24.dp))
+                }
+                Text(t.label, color = if (sel) Color.White else Sp.Dim, fontSize = 11.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }
@@ -430,12 +511,36 @@ private fun SettingsDialog(
     onEqualizer: () -> Unit,
     onSleep: () -> Unit,
     onAmbient: () -> Unit,
+    onStats: () -> Unit,
 ) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var showQueue by remember { mutableStateOf(false) }
+    var showTools by remember { mutableStateOf(false) }
+    val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            val ok = com.aurora.music.backup.BackupManager.export(ctx, uri)
+            android.widget.Toast.makeText(ctx, if (ok) "Backup salvo" else "Não foi possível salvar o backup", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+    val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            val n = com.aurora.music.backup.BackupManager.restore(ctx, uri)
+            android.widget.Toast.makeText(
+                ctx,
+                if (n >= 0) "$n configurações restauradas. Reabra o app para aplicar tudo." else "Arquivo de backup inválido",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Ajustes") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
                     "Pasta: ${lib.folderName ?: "-"} • ${lib.tracks.size} músicas" +
                         if (lib.scanning) " (lendo ${lib.done}/${lib.total})" else "",
@@ -445,12 +550,53 @@ private fun SettingsDialog(
                 SettingRow("Reescanear pasta", Icons.Rounded.Refresh) { onDismiss(); onRescan() }
                 SettingRow("Trocar pasta", Icons.Rounded.FolderOpen) { onDismiss(); onPickFolder() }
                 SettingRow("Tela de descanso", Icons.Rounded.AutoAwesome) { onDismiss(); onAmbient() }
+                Text("Cor do app", color = Sp.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    com.aurora.music.ui.theme.AppAppearance.accents.forEachIndexed { i, (_, c) ->
+                        Box(
+                            Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(c)
+                                .border(
+                                    if (com.aurora.music.ui.theme.AppAppearance.accentIdx == i) 3.dp else 0.dp,
+                                    Color.White,
+                                    CircleShape,
+                                )
+                                .clickable { com.aurora.music.ui.theme.AppAppearance.setAccent(i) },
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Fundo preto (AMOLED)", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    androidx.compose.material3.Switch(
+                        checked = com.aurora.music.ui.theme.AppAppearance.amoled,
+                        onCheckedChange = { com.aurora.music.ui.theme.AppAppearance.setAmoled(it) },
+                    )
+                }
                 SettingRow("Equalizador", Icons.Rounded.Equalizer) { onDismiss(); onEqualizer() }
                 SettingRow("Temporizador de sono", Icons.Rounded.Bedtime) { onDismiss(); onSleep() }
+                SettingRow("Estatísticas", Icons.Rounded.Equalizer) { onDismiss(); onStats() }
+                SettingRow("Fila de reprodução", Icons.Rounded.QueueMusic) { showQueue = true }
+                SettingRow("Velocidade e ferramentas", Icons.Rounded.Speed) { showTools = true }
+                SettingRow("Backup das configurações", Icons.Rounded.Backup) { exportLauncher.launch("panda-music-backup.json") }
+                SettingRow("Restaurar backup", Icons.Rounded.Restore) { importLauncher.launch(arrayOf("application/json", "*/*")) }
+                SettingRow("Restaurar visual padrão", Icons.Rounded.Refresh) {
+                    com.aurora.music.ui.theme.AppAppearance.setAccent(0)
+                    com.aurora.music.ui.theme.AppAppearance.setAmoled(false)
+                    com.aurora.music.ambient.AmbientSettings.setWallpaper(com.aurora.music.ambient.AmbientWallpaper.COVER)
+                    com.aurora.music.ambient.AmbientSettings.setAccent(0)
+                    com.aurora.music.ambient.AmbientSettings.setDim(0.35f)
+                    com.aurora.music.ambient.AmbientSettings.setClockScale(1f)
+                    com.aurora.music.ambient.AmbientSettings.setParticles(true)
+                    android.widget.Toast.makeText(ctx, "Visual restaurado", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } },
     )
+    if (showQueue) QueueDialog { showQueue = false }
+    if (showTools) PlaybackToolsDialog { showTools = false }
 }
 
 @Composable

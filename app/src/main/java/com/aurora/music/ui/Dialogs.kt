@@ -24,6 +24,8 @@ import com.aurora.music.library.Track
 sealed interface AppDialog {
     data class NewPlaylist(val thenAdd: Track? = null) : AppDialog
     data object Sleep : AppDialog
+    data object Stats : AppDialog
+    data class TrackActions(val track: Track) : AppDialog
     data class AddToPlaylist(val track: Track) : AppDialog
     data class DeletePlaylist(val id: Long, val name: String) : AppDialog
     data class RemoveFromPlaylist(val playlistId: Long, val track: Track) : AppDialog

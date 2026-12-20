@@ -14,7 +14,7 @@ object LrcLib {
         try {
             c.connectTimeout = 8_000
             c.readTimeout = 10_000
-            c.setRequestProperty("User-Agent", "AuroraMusic/0.7 (app pessoal)")
+            c.setRequestProperty("User-Agent", "PandaMusic/0.7 (app pessoal)")
             if (c.responseCode == 200) c.inputStream.bufferedReader().use { it.readText() } else null
         } finally {
             c.disconnect()

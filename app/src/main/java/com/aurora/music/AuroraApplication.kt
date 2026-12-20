@@ -15,6 +15,7 @@ class AuroraApplication : Application() {
         CrashLogger.install(this)
         AudioSettings.init(this)
         AmbientSettings.init(this)
+        com.aurora.music.ui.theme.AppAppearance.init(this)
         OnlineStore.init(this)
     }
 }

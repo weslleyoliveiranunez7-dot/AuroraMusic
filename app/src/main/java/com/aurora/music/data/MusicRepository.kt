@@ -9,6 +9,7 @@ class MusicRepository(context: Context) {
 
     val favoriteIds: Flow<List<Long>> = db.favorites().observeIds()
     val historyIds: Flow<List<Long>> = db.history().observeRecent()
+    val plays: Flow<List<PlayRow>> = db.history().observeAll()
     val playlists: Flow<List<PlaylistEntity>> = db.playlists().observePlaylists()
     val playlistEntries: Flow<List<PlaylistTrackEntity>> = db.playlists().observeEntries()
 

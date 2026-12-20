@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Aurora.Starting" parent="Theme.Aurora">
+        <item name="android:windowSplashScreenBackground">@color/aurora_bg</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/panda_logo</item>
+    </style>
+</resources>

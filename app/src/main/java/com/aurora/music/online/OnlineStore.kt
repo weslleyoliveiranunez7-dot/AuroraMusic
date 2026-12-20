@@ -52,8 +52,19 @@ object OnlineResolver : ResolvingDataSource.Resolver {
 object OnlineStore {
     private lateinit var app: Context
     private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private var autoCache: SimpleCache? = null
-    private var dlCache: SimpleCache? = null
+    // Caches criados só quando precisam (e aquecidos em segundo plano): abrir o banco/pastas aqui
+    // na thread principal atrasava a abertura do app.
+    private val provider by lazy { StandaloneDatabaseProvider(app) }
+    private val autoCache: SimpleCache? by lazy {
+        runCatching {
+            SimpleCache(File(app.filesDir, "aurora_auto").apply { mkdirs() }, LeastRecentlyUsedCacheEvictor(OnlineSettings.cacheMb * 1024L * 1024L), provider)
+        }.getOrNull()
+    }
+    private val dlCache: SimpleCache? by lazy {
+        runCatching {
+            SimpleCache(File(app.filesDir, "aurora_dl").apply { mkdirs() }, NoOpCacheEvictor(), provider)
+        }.getOrNull()
+    }
 
     val entries = MutableStateFlow<Map<String, OnlineEntry>>(emptyMap())
     val progress = MutableStateFlow<Map<String, Int>>(emptyMap())
@@ -61,19 +72,18 @@ object OnlineStore {
     val error = MutableStateFlow<String?>(null)
     private val warming = ConcurrentHashMap.newKeySet<String>()
 
+    fun context(): Context = app
+
     @Synchronized
     fun init(context: Context) {
         if (::app.isInitialized) return
         app = context.applicationContext
         OnlineSettings.init(app)
-        val provider = StandaloneDatabaseProvider(app)
-        autoCache = runCatching {
-            SimpleCache(File(app.filesDir, "aurora_auto").apply { mkdirs() }, LeastRecentlyUsedCacheEvictor(OnlineSettings.cacheMb * 1024L * 1024L), provider)
-        }.getOrNull()
-        dlCache = runCatching {
-            SimpleCache(File(app.filesDir, "aurora_dl").apply { mkdirs() }, NoOpCacheEvictor(), provider)
-        }.getOrNull()
-        load()
+        io.launch {
+            load()
+            autoCache
+            dlCache
+        }
     }
 
     // ---------- Fábricas de leitura ----------

@@ -122,11 +122,11 @@ fun MiniPlayer(
     val fraction = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
 
     Box(
-        Modifier.padding(horizontal = 8.dp, vertical = 4.dp).fillMaxWidth().height(56.dp)
-            .clip(RoundedCornerShape(8.dp)).background(bg).clickable(onClick = onOpen),
+        Modifier.padding(horizontal = 10.dp, vertical = 4.dp).fillMaxWidth().height(60.dp)
+            .clip(RoundedCornerShape(16.dp)).background(bg).clickable(onClick = onOpen),
     ) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrackArtwork(track, 40.dp)
+            TrackArtwork(track, 44.dp, 10.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(state.title ?: "Faixa sem título", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -143,7 +143,7 @@ fun MiniPlayer(
                 Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", tint = Color.White)
             }
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.25f))) {
+        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.25f))) {
             Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White))
         }
     }
@@ -234,7 +234,7 @@ private fun Content(
             IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Fechar", tint = Color.White, modifier = Modifier.size(32.dp)) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("TOCANDO AGORA", color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
-                Text(track?.album ?: "Aurora Music", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(track?.album ?: "Panda Music", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Mais opções", tint = Color.White) }

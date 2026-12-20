@@ -7,6 +7,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.compose.runtime.snapshotFlow
+import com.aurora.music.widget.PandaWidget
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
@@ -33,6 +36,11 @@ import kotlinx.coroutines.launch
 /** Dono do player e da sessão. Salva a fila/posição no Room e registra o histórico. */
 class PlaybackService : MediaSessionService() {
 
+    companion object {
+        /** Player do serviço (mesmo processo) — usado pelo widget. */
+        @Volatile var current: ExoPlayer? = null
+    }
+
     private var session: MediaSession? = null
     private lateinit var player: ExoPlayer
 
@@ -56,7 +64,11 @@ class PlaybackService : MediaSessionService() {
             warmCache(mediaItem)
             maybeLogHistory()
             savePosition()
+            ExtraSettings.clearLoop()
+            updateWidget()
         }
+
+        override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { updateWidget() }
 
         override fun onPlayerError(error: PlaybackException) {
             // Clipe indisponível (ou rede ruim para a imagem)? volta para só som e continua do mesmo ponto.
@@ -73,6 +85,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            updateWidget()
             if (isPlaying) {
                 warmCache(player.currentMediaItem)
                 maybeLogHistory()
@@ -102,6 +115,28 @@ class PlaybackService : MediaSessionService() {
         effects = AudioEffectsEngine(player, mainScope).also { it.start() }
         session = MediaSession.Builder(this, player).build()
         SleepTimer.attach(mainScope) { player.pause() }
+        ExtraSettings.init(this)
+        current = player
+        mainScope.launch {
+            snapshotFlow { ExtraSettings.speed to ExtraSettings.pitch }
+                .collect { (sp, pt) -> player.playbackParameters = PlaybackParameters(sp, pt) }
+        }
+        mainScope.launch {
+            snapshotFlow { ExtraSettings.pauseAtEnd }.collect { player.pauseAtEndOfMediaItems = it }
+        }
+        // Repetição A–B: só acorda rápido quando há um trecho marcado.
+        mainScope.launch {
+            while (isActive) {
+                val a = ExtraSettings.loopA
+                val b = ExtraSettings.loopB
+                if (a >= 0 && b > a) {
+                    delay(150)
+                    if (player.isPlaying && player.currentPosition >= b) player.seekTo(a)
+                } else {
+                    delay(1_000)
+                }
+            }
+        }
         restoreQueue()
     }
 
@@ -112,6 +147,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        current = null
         savePosition()
         effects?.release()
         effects = null
@@ -124,6 +160,13 @@ class PlaybackService : MediaSessionService() {
         }
         session = null
         super.onDestroy()
+    }
+
+    private fun updateWidget() {
+        PandaWidget.title = player.mediaMetadata.title?.toString() ?: "Panda Music"
+        PandaWidget.artist = player.mediaMetadata.artist?.toString().orEmpty()
+        PandaWidget.playing = player.isPlaying
+        PandaWidget.refresh(this)
     }
 
     // ---------- Persistência ----------

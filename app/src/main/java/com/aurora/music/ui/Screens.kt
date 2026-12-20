@@ -30,10 +30,20 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Mood
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Replay
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.Whatshot
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
@@ -57,6 +67,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.aurora.music.data.PlaylistEntity
 import com.aurora.music.library.Track
+import com.aurora.music.smart.SmartKind
+import com.aurora.music.smart.SmartPlaylist
 import com.aurora.music.ui.theme.Sp
 import java.util.Calendar
 
@@ -72,6 +84,9 @@ fun HomeScreen(
     onFavorites: () -> Unit,
     onHistory: () -> Unit,
     onSettings: () -> Unit,
+    smart: List<SmartPlaylist> = emptyList(),
+    onOpenSmart: (SmartPlaylist) -> Unit = {},
+    topSection: @Composable () -> Unit = {},
 ) {
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -83,13 +98,18 @@ fun HomeScreen(
     }
     val mix = remember(tracks) { tracks.shuffled().take(12) }
 
+    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxWidth().height(320.dp).background(Brush.verticalGradient(listOf(Sp.Green.copy(alpha = 0.32f), Color.Transparent))))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             Row(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(greeting, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Column(Modifier.weight(1f)) {
+                    Text(greeting, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("${tracks.size} músicas na sua biblioteca", color = Sp.Dim, fontSize = 13.sp)
+                }
                 IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Ajustes", tint = Color.White) }
             }
         }
@@ -109,6 +129,11 @@ fun HomeScreen(
                 }
             }
         }
+        item { topSection() }
+        if (smart.isNotEmpty()) {
+            item { SectionTitle("Playlists inteligentes") }
+            item { SmartRow(smart, onOpenSmart) }
+        }
         if (recent.isNotEmpty()) {
             item { SectionTitle("Tocadas recentemente") }
             item { CoverRow(recent, onPlay) }
@@ -117,6 +142,7 @@ fun HomeScreen(
             item { SectionTitle("Para você") }
             item { CoverRow(mix, onPlay) }
         }
+    }
     }
 }
 
@@ -131,7 +157,7 @@ private fun GradientTile(icon: ImageVector, c1: Long, c2: Long) {
 @Composable
 private fun QuickTile(q: Quick, modifier: Modifier) {
     Row(
-        modifier.height(56.dp).clip(RoundedCornerShape(4.dp)).background(Sp.Chip).clickable(onClick = q.onClick),
+        modifier.height(56.dp).clip(RoundedCornerShape(12.dp)).background(Sp.Chip.copy(alpha = 0.85f)).clickable(onClick = q.onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         q.leading()
@@ -144,15 +170,19 @@ private fun QuickTile(q: Quick, modifier: Modifier) {
 
 @Composable
 private fun SectionTitle(text: String) {
-    Text(text, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 10.dp))
+    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(4.dp).height(22.dp).clip(RoundedCornerShape(50)).background(Sp.Green))
+        Spacer(Modifier.width(10.dp))
+        Text(text, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
+    }
 }
 
 @Composable
 private fun CoverRow(list: List<Track>, onPlay: (List<Track>, Int) -> Unit) {
     LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
-            Column(Modifier.width(140.dp).clickable { onPlay(list, i) }) {
-                TrackArtwork(t, 140.dp, 6.dp)
+            Column(Modifier.width(148.dp).clickable { onPlay(list, i) }) {
+                TrackArtwork(t, 148.dp, 16.dp)
                 Text(t.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                 Text(t.artist ?: "Artista desconhecido", color = Sp.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
@@ -226,7 +256,7 @@ fun SearchScreen(
 
 // ------------------------------------------------------------------ BIBLIOTECA
 
-private val chipLabels = listOf("Músicas", "Curtidas", "Playlists", "Histórico")
+private val chipLabels = listOf("Músicas", "Curtidas", "Playlists", "Histórico", "Inteligentes")
 
 @Composable
 fun LibraryScreen(
@@ -244,6 +274,10 @@ fun LibraryScreen(
     onMore: (Track) -> Unit,
     onNewPlaylist: () -> Unit,
     onDeletePlaylist: (PlaylistEntity) -> Unit,
+    smart: List<SmartPlaylist> = emptyList(),
+    openSmart: SmartPlaylist? = null,
+    onOpenSmart: (SmartPlaylist?) -> Unit = {},
+    onSaveSmart: (SmartPlaylist) -> Unit = {},
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         if (openPlaylist != null) {
@@ -251,6 +285,12 @@ fun LibraryScreen(
                 IconButton(onClick = { onOpenPlaylist(null) }) { Icon(Icons.Rounded.ArrowBack, "Voltar", tint = Color.White) }
                 Text(openPlaylist.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 IconButton(onClick = { onDeletePlaylist(openPlaylist) }) { Icon(Icons.Rounded.Delete, "Excluir playlist", tint = Sp.Dim) }
+            }
+        } else if (openSmart != null) {
+            Row(Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { onOpenSmart(null) }) { Icon(Icons.Rounded.ArrowBack, "Voltar", tint = Color.White) }
+                Text(openSmart.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                IconButton(onClick = { onSaveSmart(openSmart) }) { Icon(Icons.Rounded.Save, "Salvar como playlist", tint = Color.White) }
             }
         } else {
             Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -268,8 +308,13 @@ fun LibraryScreen(
                     if (playlists.isEmpty()) EmptyMessage("Crie sua primeira playlist com o botão +.")
                     else PlaylistList(playlists, counts, onOpen = { onOpenPlaylist(it) }, onLongClick = onDeletePlaylist)
 
+                openSmart == null && chip == 4 ->
+                    if (smart.isEmpty()) EmptyMessage("As playlists inteligentes aparecem aqui conforme você ouve suas músicas.")
+                    else SmartPlaylistList(smart, onOpen = { onOpenSmart(it) })
+
                 tracks.isEmpty() -> EmptyMessage(
                     when {
+                        openSmart != null -> "Nada nesta playlist por enquanto."
                         openPlaylist != null -> "Playlist vazia. Use ⋮ em uma música para adicionar."
                         chip == 1 -> "Toque no coração de uma música para curtir."
                         chip == 3 -> "O histórico aparece aqui depois que você tocar algo."
@@ -279,7 +324,14 @@ fun LibraryScreen(
 
                 else -> LibraryList(
                     tracks, currentMediaId, favorites, { onPlay(tracks, it) }, onFavorite, onMore,
-                    header = { PlayHeader(tracks.size, { onPlay(tracks, 0) }, { onPlay(tracks.shuffled(), 0) }) },
+                    header = {
+                        Column {
+                            if (openSmart != null) {
+                                Text(openSmart.description, color = Sp.Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+                            }
+                            PlayHeader(tracks.size, { onPlay(tracks, 0) }, { onPlay(tracks.shuffled(), 0) })
+                        }
+                    },
                 )
             }
         }
@@ -305,6 +357,87 @@ private fun PlayHeader(count: Int, onPlay: () -> Unit, onShuffle: () -> Unit) {
         IconButton(onClick = onShuffle) { Icon(Icons.Rounded.Shuffle, "Aleatório", tint = Sp.Dim) }
         Box(Modifier.size(48.dp).clip(CircleShape).background(Sp.Green).clickable(onClick = onPlay), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.PlayArrow, "Tocar", tint = Color.Black, modifier = Modifier.size(30.dp))
+        }
+    }
+}
+
+// ------------------------------------------------------------------ PLAYLISTS INTELIGENTES
+
+private fun smartIcon(kind: SmartKind): ImageVector = when (kind) {
+    SmartKind.MIX -> Icons.Rounded.AutoAwesome
+    SmartKind.TOP -> Icons.Rounded.Whatshot
+    SmartKind.REDISCOVER -> Icons.Rounded.Replay
+    SmartKind.UNPLAYED -> Icons.Rounded.MusicOff
+    SmartKind.NEW -> Icons.Rounded.NewReleases
+    SmartKind.SHORT, SmartKind.LONG -> Icons.Rounded.Timer
+    SmartKind.ARTIST -> Icons.Rounded.Person
+    SmartKind.MOOD -> Icons.Rounded.Mood
+    SmartKind.GENRE -> Icons.Rounded.LibraryMusic
+}
+
+private fun smartColors(p: SmartPlaylist): Pair<Long, Long> = when (p.kind) {
+    SmartKind.MIX -> 0xFF1DB954 to 0xFF0B6B30
+    SmartKind.TOP -> 0xFFE13300 to 0xFFF59E0B
+    SmartKind.REDISCOVER -> 0xFF450AF5 to 0xFF8E8EE5
+    SmartKind.UNPLAYED -> 0xFF477D95 to 0xFF1E3264
+    SmartKind.NEW -> 0xFFDC148C to 0xFF8D67AB
+    SmartKind.SHORT -> 0xFF148A08 to 0xFF509BF5
+    SmartKind.LONG -> 0xFFBA5D07 to 0xFF7A2E00
+    SmartKind.ARTIST -> 0xFF8D67AB to 0xFF1E3264
+    // Humores e gêneros: uma cor por nome, sempre a mesma.
+    SmartKind.MOOD, SmartKind.GENRE -> tileColors[(p.id.hashCode() and Int.MAX_VALUE) % tileColors.size] to 0xFF1A1A1A
+}
+
+@Composable
+private fun SmartRow(list: List<SmartPlaylist>, onOpen: (SmartPlaylist) -> Unit) {
+    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(list.size, key = { list[it].id }) { i ->
+            val p = list[i]
+            val (c1, c2) = smartColors(p)
+            Column(Modifier.width(140.dp).clickable { onOpen(p) }) {
+                Box(
+                    Modifier.size(140.dp).clip(RoundedCornerShape(6.dp))
+                        .background(Brush.linearGradient(listOf(Color(c1), Color(c2)))).padding(12.dp),
+                ) {
+                    Icon(smartIcon(p.kind), null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(30.dp).align(Alignment.TopStart))
+                    Text(
+                        p.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.align(Alignment.BottomStart),
+                    )
+                }
+                Text(
+                    if (p.tracks.size == 1) "1 música" else "${p.tracks.size} músicas",
+                    color = Sp.Dim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartPlaylistList(list: List<SmartPlaylist>, onOpen: (SmartPlaylist) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        items(list.size, key = { list[it].id }) { i ->
+            val p = list[i]
+            val (c1, c2) = smartColors(p)
+            Row(
+                Modifier.fillMaxWidth().clickable { onOpen(p) }.padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier.size(56.dp).clip(RoundedCornerShape(4.dp))
+                        .background(Brush.linearGradient(listOf(Color(c1), Color(c2)))),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(smartIcon(p.kind), null, tint = Color.White, modifier = Modifier.size(28.dp)) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(p.name, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        "${if (p.tracks.size == 1) "1 música" else "${p.tracks.size} músicas"} • ${p.description}",
+                        color = Sp.Dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

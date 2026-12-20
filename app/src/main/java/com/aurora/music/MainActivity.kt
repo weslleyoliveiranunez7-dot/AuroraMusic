@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private var flat by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_Aurora) // sai do tema de abertura (logo) para o tema normal
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         library.load()

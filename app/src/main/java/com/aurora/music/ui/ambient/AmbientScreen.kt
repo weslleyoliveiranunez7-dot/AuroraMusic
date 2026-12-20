@@ -6,7 +6,13 @@ import android.content.ContextWrapper
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -25,6 +31,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,6 +66,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -81,7 +91,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.aurora.music.ambient.AmbientSettings
+import com.aurora.music.ambient.AmbientPalette
 import com.aurora.music.ambient.AmbientStyle
+import com.aurora.music.ambient.AmbientWallpaper
 import com.aurora.music.ambient.AmbientTimeline
 import com.aurora.music.library.Track
 import com.aurora.music.lyrics.LyricsState
@@ -93,6 +105,7 @@ import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.sin
 
 private val MIX_ORDER = listOf(
     AmbientStyle.CONSTELLATION,
@@ -170,7 +183,8 @@ private fun AmbientContent(
     }
 
     val cover by rememberCover(track, 1024)
-    val accent = cover?.accent ?: CoverLoader.DEFAULT_ACCENT
+    val autoAccent = cover?.accent ?: CoverLoader.DEFAULT_ACCENT
+    val accent = AmbientPalette.accents.getOrNull(AmbientSettings.accentIdx) ?: autoAccent
 
     // Letra: mesma fonte do painel de letras (cache/pasta/importada).
     val store = remember { LyricsStore(context) }
@@ -190,6 +204,15 @@ private fun AmbientContent(
             val p = tl.posAt(positionProvider() + offsetMs)
             if (p != pos) pos = p
             delay(if (state.isPlaying) 80L else 1_000L)
+        }
+    }
+
+    var progress by remember { mutableStateOf(0f) }
+    LaunchedEffect(state.durationMs, state.isPlaying) {
+        while (true) {
+            val d = state.durationMs
+            progress = if (d > 0) (positionProvider().toFloat() / d).coerceIn(0f, 1f) else 0f
+            delay(if (state.isPlaying) 500L else 2_000L)
         }
     }
 
@@ -235,42 +258,76 @@ private fun AmbientContent(
             },
     ) {
         Backdrop(cover?.image ?: cover?.soft, accent, calm)
+        val dim = if (AmbientSettings.wallpaper == AmbientWallpaper.COVER) AmbientSettings.dim else AmbientSettings.dim * 0.3f
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    listOf(Color.Black.copy(alpha = 0.45f), Color.Black.copy(alpha = 0.25f), Color.Black.copy(alpha = 0.6f)),
+                    listOf(
+                        Color.Black.copy(alpha = (dim + 0.1f).coerceIn(0f, 1f)),
+                        Color.Black.copy(alpha = (dim - 0.1f).coerceIn(0f, 1f)),
+                        Color.Black.copy(alpha = (dim + 0.25f).coerceIn(0f, 1f)),
+                    ),
                 ),
             ),
         )
+        if (AmbientSettings.particles && !calm) Particles(accent, state.isPlaying)
         if (AmbientSettings.lights) EdgeGlow(accent, state.isPlaying, calm)
 
-        Box(
+        BoxWithConstraints(
             Modifier
                 .fillMaxSize()
                 .offset { IntOffset(((minute - 4) * 3).dp.roundToPx(), ((minute % 3) - 1) * 4.dp.roundToPx()) },
         ) {
-            if (showClock) AmbientClock(Modifier.align(Alignment.TopCenter).padding(top = 64.dp))
-
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = if (showClock) 190.dp else 64.dp, bottom = 80.dp),
-            ) {
-                val tl = timeline
-                if (tl == null) {
-                    TitleFallback(meta, noLyrics = lyrics is LyricsState.None)
-                } else {
-                    StyleHost(
-                        tl = tl,
-                        pos = pos,
-                        style = AmbientSettings.style,
-                        accent = accent,
-                        meta = meta,
-                        cover = cover?.image,
-                        playing = state.isPlaying,
-                        calm = calm,
-                    )
+            val landscape = maxWidth > maxHeight
+            val clockScale = AmbientSettings.clockScale
+            val lyricsPane: @Composable (Modifier) -> Unit = { mod ->
+                Box(mod) {
+                    val tl = timeline
+                    if (tl == null) {
+                        TitleFallback(meta, noLyrics = lyrics is LyricsState.None, showMeta = !landscape)
+                    } else {
+                        StyleHost(
+                            tl = tl,
+                            pos = pos,
+                            style = AmbientSettings.style,
+                            accent = accent,
+                            meta = meta,
+                            cover = cover?.image,
+                            playing = state.isPlaying,
+                            calm = calm,
+                        )
+                    }
                 }
+            }
+            if (landscape) {
+                Row(
+                    Modifier.fillMaxSize().padding(horizontal = 40.dp, vertical = 20.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
+                ) {
+                    Column(
+                        Modifier.weight(0.38f).fillMaxHeight(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        if (showClock) {
+                            AmbientClock(Modifier, scale = clockScale * 0.7f)
+                            Spacer(Modifier.height(14.dp))
+                        }
+                        CoverCard(cover?.image ?: cover?.soft, accent, state.isPlaying, calm, maxHeight * (if (showClock) 0.4f else 0.55f))
+                        Spacer(Modifier.height(14.dp))
+                        NowPlayingMini(meta, progress, accent, big = true)
+                    }
+                    lyricsPane(Modifier.weight(0.62f).fillMaxHeight())
+                }
+            } else {
+                if (showClock) AmbientClock(Modifier.align(Alignment.TopCenter).padding(top = 64.dp), scale = clockScale)
+                lyricsPane(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(top = if (showClock) (64 + 126 * clockScale).dp else 64.dp, bottom = 120.dp),
+                )
+                NowPlayingMini(meta, progress, accent, big = false, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp, start = 32.dp, end = 32.dp))
             }
         }
 
@@ -307,7 +364,18 @@ private fun StyleHost(
 ) {
     // "Misturar tudo": troca de animação a cada 2 linhas.
     val shown = if (style == AmbientStyle.MIX) MIX_ORDER[(pos.line.coerceAtLeast(0) / 2) % MIX_ORDER.size] else style
-    Crossfade(targetState = shown, animationSpec = tween(if (calm) 0 else 600), label = "style") { s ->
+    AnimatedContent(
+        targetState = shown,
+        transitionSpec = {
+            if (calm) {
+                androidx.compose.animation.fadeIn(tween(0)) togetherWith androidx.compose.animation.fadeOut(tween(0))
+            } else {
+                (androidx.compose.animation.fadeIn(tween(700)) + scaleIn(tween(700), initialScale = 0.92f)) togetherWith
+                    (androidx.compose.animation.fadeOut(tween(450)) + scaleOut(tween(450), targetScale = 1.06f))
+            }
+        },
+        label = "style",
+    ) { s ->
         when (s) {
             AmbientStyle.CONSTELLATION -> ConstellationStyle(tl, pos, accent, calm)
             AmbientStyle.MESSAGE -> MessageStyle(tl, pos, accent, meta, calm)
@@ -322,13 +390,13 @@ private fun StyleHost(
 
 /** Sem letra sincronizada: só título e artista grandes (as luzes e a capa continuam). */
 @Composable
-private fun TitleFallback(meta: AmbientMeta, noLyrics: Boolean) {
+private fun TitleFallback(meta: AmbientMeta, noLyrics: Boolean, showMeta: Boolean = true) {
     Column(
         Modifier.fillMaxSize().padding(horizontal = 28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(
+        if (showMeta) Text(
             meta.title,
             color = Color.White,
             fontFamily = BabyDoll,
@@ -338,7 +406,7 @@ private fun TitleFallback(meta: AmbientMeta, noLyrics: Boolean) {
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        meta.artist?.let {
+        if (showMeta) meta.artist?.let {
             Spacer(Modifier.height(8.dp))
             Text(it, color = Color.White.copy(alpha = 0.8f), fontFamily = BabyDoll, fontSize = 24.sp, textAlign = TextAlign.Center)
         }
@@ -351,12 +419,37 @@ private fun TitleFallback(meta: AmbientMeta, noLyrics: Boolean) {
 
 @Composable
 private fun Backdrop(image: ImageBitmap?, accent: Color, calm: Boolean) {
+    Crossfade(targetState = AmbientSettings.wallpaper, animationSpec = tween(700), label = "wallpaper") { mode ->
+        when (mode) {
+            AmbientWallpaper.COVER -> CoverBackdrop(image, accent, calm)
+            AmbientWallpaper.GRADIENT -> GradientBackdrop(
+                AmbientPalette.gradients[AmbientSettings.gradientIdx.coerceIn(0, AmbientPalette.gradients.lastIndex)].second,
+                calm,
+            )
+            AmbientWallpaper.SOLID -> {
+                val c = AmbientPalette.solids[AmbientSettings.solidIdx.coerceIn(0, AmbientPalette.solids.lastIndex)]
+                Box(Modifier.fillMaxSize().background(c)) {
+                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f)))))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CoverBackdrop(image: ImageBitmap?, accent: Color, calm: Boolean) {
     val inf = rememberInfiniteTransition(label = "kenburns")
     val s by inf.animateFloat(
-        initialValue = 1.04f,
-        targetValue = 1.14f,
+        initialValue = 1.06f,
+        targetValue = 1.18f,
         animationSpec = infiniteRepeatable(tween(26_000, easing = LinearEasing), RepeatMode.Reverse),
         label = "scale",
+    )
+    val dx by inf.animateFloat(
+        initialValue = -1f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(19_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "dx",
     )
     Crossfade(targetState = image, animationSpec = tween(900), label = "cover") { img ->
         if (img != null) {
@@ -368,6 +461,7 @@ private fun Backdrop(image: ImageBitmap?, accent: Color, calm: Boolean) {
                     val k = if (calm) 1.04f else s
                     scaleX = k
                     scaleY = k
+                    translationX = if (calm) 0f else dx * 22f
                 },
             )
         } else {
@@ -376,6 +470,115 @@ private fun Backdrop(image: ImageBitmap?, accent: Color, calm: Boolean) {
                     Brush.verticalGradient(listOf(accent.copy(alpha = 0.45f), Color(0xFF07070D))),
                 ),
             )
+        }
+    }
+}
+
+/** Degradê que "respira": o ângulo e as manchas de luz deslizam devagar. */
+@Composable
+private fun GradientBackdrop(colors: List<Color>, calm: Boolean) {
+    val inf = rememberInfiniteTransition(label = "grad")
+    val t by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(18_000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "t",
+    )
+    Canvas(Modifier.fillMaxSize()) {
+        val k = if (calm) 0.5f else t
+        val w = size.width
+        val h = size.height
+        drawRect(Brush.linearGradient(colors, start = Offset(w * 0.4f * k, 0f), end = Offset(w * (1f - 0.4f * k), h)))
+        val c = Offset(w * (0.15f + 0.7f * k), h * (0.8f - 0.5f * k))
+        drawCircle(
+            brush = Brush.radialGradient(listOf(colors.last().copy(alpha = 0.40f), Color.Transparent), center = c, radius = w * 0.9f),
+            radius = w * 0.9f,
+            center = c,
+        )
+    }
+}
+
+/** Bolinhas de luz subindo devagar (bokeh). Só desenha quando as animações estão ligadas. */
+@Composable
+private fun Particles(accent: Color, playing: Boolean) {
+    val inf = rememberInfiniteTransition(label = "particles")
+    val t by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(60_000, easing = LinearEasing)),
+        label = "t",
+    )
+    val level by animateFloatAsState(if (playing) 1f else 0.3f, tween(900), label = "level")
+    val seeds = remember {
+        List(22) { i ->
+            val r = java.util.Random(i * 7919L + 13)
+            floatArrayOf(r.nextFloat(), r.nextFloat(), (1 + r.nextInt(3)).toFloat(), 3f + r.nextFloat() * 8f, r.nextFloat())
+        }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        for (sd in seeds) {
+            val prog = (sd[4] + t * sd[2]) % 1f
+            val y = size.height * (1f - prog)
+            val x = size.width * sd[0] + sin((prog * 6.2832f + sd[1] * 6.2832f).toDouble()).toFloat() * 18.dp.toPx()
+            val fade = sin((prog * 3.1416f).toDouble()).toFloat()
+            drawCircle(
+                color = accent.copy(alpha = ((0.04f + 0.22f * fade) * level).coerceIn(0f, 1f)),
+                radius = sd[3].dp.toPx(),
+                center = Offset(x, y),
+            )
+        }
+    }
+}
+
+/** Capa em cartão com brilho da cor de destaque e "respiração" enquanto toca. */
+@Composable
+private fun CoverCard(image: ImageBitmap?, accent: Color, playing: Boolean, calm: Boolean, size: Dp) {
+    val inf = rememberInfiniteTransition(label = "coverCard")
+    val breathe by inf.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.035f,
+        animationSpec = infiniteRepeatable(tween(3_200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breathe",
+    )
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        Modifier
+            .size(size)
+            .graphicsLayer {
+                val k = if (playing && !calm) breathe else 1f
+                scaleX = k
+                scaleY = k
+            }
+            .shadow(24.dp, shape, ambientColor = accent, spotColor = accent)
+            .clip(shape)
+            .background(accent.copy(alpha = 0.35f)),
+    ) {
+        if (image != null) {
+            Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        }
+    }
+}
+
+/** Título, artista e barra de progresso fina. */
+@Composable
+private fun NowPlayingMini(meta: AmbientMeta, progress: Float, accent: Color, big: Boolean, modifier: Modifier = Modifier) {
+    val p by animateFloatAsState(progress, tween(500, easing = LinearEasing), label = "progress")
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            meta.title,
+            color = Color.White,
+            fontFamily = BabyDoll,
+            fontSize = if (big) 26.sp else 18.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+        meta.artist?.takeIf { it.isNotEmpty() }?.let {
+            Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = if (big) 15.sp else 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth(if (big) 0.9f else 0.7f).height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.18f))) {
+            Box(Modifier.fillMaxWidth(p).fillMaxHeight().background(accent))
         }
     }
 }
@@ -434,7 +637,7 @@ private fun EdgeGlow(accent: Color, playing: Boolean, calm: Boolean) {
 }
 
 @Composable
-private fun AmbientClock(modifier: Modifier) {
+private fun AmbientClock(modifier: Modifier, scale: Float = 1f) {
     val context = LocalContext.current
     val is24 = remember { DateFormat.is24HourFormat(context) }
     val datePattern = remember { DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEMMMMd") }
@@ -445,17 +648,21 @@ private fun AmbientClock(modifier: Modifier) {
         }
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            now.format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm")),
-            color = Color.White,
-            fontFamily = BabyDoll,
-            fontSize = 76.sp,
-        )
+        AnimatedContent(
+            targetState = now.format(DateTimeFormatter.ofPattern(if (is24) "HH:mm" else "h:mm")),
+            transitionSpec = {
+                (slideInVertically(tween(500)) { it / 3 } + androidx.compose.animation.fadeIn(tween(500))) togetherWith
+                    (slideOutVertically(tween(300)) { -it / 3 } + androidx.compose.animation.fadeOut(tween(300)))
+            },
+            label = "clock",
+        ) { t ->
+            Text(t, color = Color.White, fontFamily = BabyDoll, fontSize = (76 * scale).sp)
+        }
         Text(
             now.format(DateTimeFormatter.ofPattern(datePattern, Locale.getDefault())),
             color = Color.White.copy(alpha = 0.8f),
             fontFamily = BabyDoll,
-            fontSize = 20.sp,
+            fontSize = (20 * scale).sp,
         )
     }
 }
@@ -519,6 +726,11 @@ private fun ControlsBar(
             }
             Chip("Luzes ao redor", AmbientSettings.lights) {
                 AmbientSettings.setLights(!AmbientSettings.lights)
+                onInteract()
+            }
+            Chip("Fundo: ${AmbientSettings.wallpaper.label}", true) {
+                val all = AmbientWallpaper.entries
+                AmbientSettings.setWallpaper(all[(AmbientSettings.wallpaper.ordinal + 1) % all.size])
                 onInteract()
             }
         }

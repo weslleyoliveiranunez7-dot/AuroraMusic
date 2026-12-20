@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.Aurora" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FF121212</item>
+        <item name="android:windowBackground">@color/aurora_bg</item>
+    </style>
+
+    <!-- Tema só da abertura: mostra o logo do panda em vez de uma tela preta vazia. -->
+    <style name="Theme.Aurora.Starting" parent="Theme.Aurora">
+        <item name="android:windowBackground">@drawable/splash_background</item>
     </style>
 </resources>

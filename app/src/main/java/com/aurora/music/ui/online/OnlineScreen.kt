@@ -66,6 +66,7 @@ import com.aurora.music.library.Track
 import com.aurora.music.online.CachedItem
 import com.aurora.music.online.OnlineSearch
 import com.aurora.music.online.OnlineSettings
+import com.aurora.music.online.OnlineSmartSection
 import com.aurora.music.online.OnlineStore
 import com.aurora.music.online.OnlineTrack
 import com.aurora.music.ui.decodeSampled
@@ -94,7 +95,7 @@ private fun Thumb(id: String, size: Dp) {
 }
 
 @Composable
-private fun OChip(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun OChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(50)).background(if (selected) Sp.Green else Sp.Chip)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -107,7 +108,7 @@ private fun mmss(s: Int) = "%d:%02d".format(s / 60, s % 60)
 private fun fmtSize(b: Long) = if (b >= 1_000_000_000L) "%.1f GB".format(b / 1e9) else "%.0f MB".format(b / 1e6)
 
 @Composable
-private fun OnlineRow(
+internal fun OnlineRow(
     t: OnlineTrack,
     playing: Boolean,
     extra: String? = null,
@@ -215,6 +216,7 @@ fun OnlineScreen(
             OChip("Buscar", section == 0) { section = 0 }
             OChip("Baixadas", section == 1) { section = 1 }
             OChip("Cache", section == 2) { section = 2 }
+            OChip("Inteligentes", section == 3) { section = 3 }
         }
 
         when (section) {
@@ -263,6 +265,13 @@ fun OnlineScreen(
                     }
                 }
             }
+            3 -> OnlineSmartSection(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                currentMediaId = currentMediaId,
+                entries = entries,
+                progress = progress,
+                onPlayList = ::playList,
+            )
             1 -> {
                 val list by produceState(emptyList<CachedItem>(), version, entries) {
                     value = withContext(Dispatchers.IO) { OnlineStore.downloadedItems() }
@@ -319,7 +328,7 @@ fun OnlineScreen(
 }
 
 @Composable
-private fun DownloadButton(downloaded: Boolean, pct: Int?, onDownload: () -> Unit, onRemove: () -> Unit) {
+internal fun DownloadButton(downloaded: Boolean, pct: Int?, onDownload: () -> Unit, onRemove: () -> Unit) {
     when {
         pct != null -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(progress = { pct / 100f }, modifier = Modifier.size(22.dp), color = Sp.Green, strokeWidth = 2.dp)

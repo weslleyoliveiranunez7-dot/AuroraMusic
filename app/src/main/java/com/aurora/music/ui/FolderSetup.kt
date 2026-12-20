@@ -1,5 +1,6 @@
 package com.aurora.music.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -28,10 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aurora.music.R
 import com.aurora.music.library.LibraryState
 import com.aurora.music.ui.theme.Sp
 
@@ -43,11 +45,12 @@ fun FolderSetupScreen(onPick: () -> Unit, onSkip: () -> Unit = {}) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(Modifier.size(96.dp).clip(CircleShape).background(Sp.Green), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.MusicNote, null, tint = Color.Black, modifier = Modifier.size(52.dp))
-        }
+        Image(
+            painterResource(R.drawable.panda_logo), "Panda Music",
+            Modifier.size(120.dp).clip(CircleShape),
+        )
         Spacer(Modifier.height(28.dp))
-        Text("Aurora Music", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        Text("Panda Music", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Text(
             "Escolha a pasta das suas músicas. O app encontra sozinho os áudios e as letras (.lrc) que estão dentro dela, inclusive nas subpastas.",

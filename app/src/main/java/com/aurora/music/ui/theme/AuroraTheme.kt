@@ -14,10 +14,11 @@ import com.aurora.music.R
 
 /** Paleta estilo Spotify: fundo quase preto, cartões cinza escuro, verde como única cor de destaque. */
 object Sp {
-    val Bg = Color(0xFF121212)
-    val Card = Color(0xFF1E1E1E)
-    val Chip = Color(0xFF2A2A2A)
-    val Green = Color(0xFF1DB954)
+    val Bg: Color get() = if (AppAppearance.amoled) Color.Black else Color(0xFF121212)
+    val Card: Color get() = if (AppAppearance.amoled) Color(0xFF0C0C0C) else Color(0xFF1E1E1E)
+    val Chip: Color get() = if (AppAppearance.amoled) Color(0xFF1A1A1A) else Color(0xFF2A2A2A)
+    /** Cor de destaque do app (personalizável em Ajustes). */
+    val Green: Color get() = AppAppearance.accent
     val Dim = Color(0xFFB3B3B3)
 }
 
@@ -50,7 +51,7 @@ private fun Typography.withFont(f: FontFamily) = copy(
     labelSmall = labelSmall.copy(fontFamily = f),
 )
 
-private val AuroraColors = darkColorScheme(
+private fun auroraColors() = darkColorScheme(
     primary = Sp.Green,
     onPrimary = Color.Black,
     background = Sp.Bg,
@@ -63,7 +64,7 @@ private val AuroraColors = darkColorScheme(
 
 @Composable
 fun AuroraTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = AuroraColors, typography = Typography().withFont(Gotham)) {
+    MaterialTheme(colorScheme = auroraColors(), typography = Typography().withFont(Gotham)) {
         ProvideTextStyle(TextStyle(fontFamily = Gotham)) { content() }
     }
 }

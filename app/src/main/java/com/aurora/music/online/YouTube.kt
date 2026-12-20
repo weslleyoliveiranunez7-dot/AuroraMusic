@@ -43,6 +43,8 @@ object YouTube {
     private val order = mapOf(
         "player" to listOf("VISIONOS", "ANDROID_VR", "IOS"),
         "search" to listOf("VISIONOS", "ANDROID_VR"),
+        "browse" to listOf("VISIONOS", "ANDROID_VR", "IOS"),
+        "next" to listOf("VISIONOS", "ANDROID_VR", "IOS"),
     )
     private val working = ConcurrentHashMap<String, String>()
     @Volatile private var visitor: String? = null
@@ -199,6 +201,60 @@ object YouTube {
         val dur = Regex("\"(\\d{1,2}:\\d{2}(?::\\d{2})?)\"").find(o.optJSONObject("contentImage")?.toString().orEmpty())?.groupValues?.get(1).orEmpty()
         return make(id, title, channel, dur)
     }
+
+    // ---------- Playlists e mixes do YouTube ----------
+
+    /** Playlists que o YouTube sugere para o texto (filtro "Playlists" da busca). */
+    fun searchPlaylists(query: String): List<PlaylistRef>? =
+        ask("search", JSONObject().put("query", query).put("params", "EgIQAw%3D%3D")) { r ->
+            val found = ArrayList<PlaylistRef>()
+            collectPlaylists(r, found, 0)
+            found.takeIf { it.isNotEmpty() }
+        }?.distinctBy { it.id }
+
+    private fun collectPlaylists(o: Any?, out: MutableList<PlaylistRef>, depth: Int) {
+        if (depth > 40) return
+        when (o) {
+            is JSONArray -> for (i in 0 until o.length()) collectPlaylists(o.opt(i), out, depth + 1)
+            is JSONObject -> {
+                val lockup = o.optJSONObject("lockupViewModel")
+                if (lockup != null && lockup.optString("contentType") == "LOCKUP_CONTENT_TYPE_PLAYLIST") {
+                    val id = lockup.optString("contentId")
+                    val title = txt(lockup.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")?.opt("title"))
+                    if (id.isNotEmpty() && title.isNotEmpty()) out += PlaylistRef(id, title)
+                    return
+                }
+                val pid = o.optString("playlistId")
+                if (pid.isNotEmpty() && o.has("title") && (o.has("videoCount") || o.has("videoCountText"))) {
+                    val title = txt(o.opt("title"))
+                    if (title.isNotEmpty()) out += PlaylistRef(pid, title)
+                    return
+                }
+                val keys = o.keys()
+                while (keys.hasNext()) collectPlaylists(o.opt(keys.next()), out, depth + 1)
+            }
+        }
+    }
+
+    /** Faixas de uma playlist pública do YouTube (as primeiras ~100). */
+    fun playlist(id: String): PlaylistData? =
+        ask("browse", JSONObject().put("browseId", "VL$id")) { r ->
+            val found = ArrayList<OnlineTrack>()
+            collect(r, found, 0)
+            if (found.isEmpty()) null
+            else PlaylistData(
+                r.optJSONObject("metadata")?.optJSONObject("playlistMetadataRenderer")?.optString("title")?.takeIf { it.isNotBlank() },
+                found.distinctBy { it.id },
+            )
+        }
+
+    /** Mix automático do YouTube a partir de uma música. */
+    fun mix(videoId: String): List<OnlineTrack>? =
+        ask("next", JSONObject().put("videoId", videoId).put("playlistId", "RD$videoId")) { r ->
+            val found = ArrayList<OnlineTrack>()
+            collect(r, found, 0)
+            found.takeIf { it.isNotEmpty() }
+        }?.distinctBy { it.id }
 
     // ---------- Links de áudio/vídeo ----------
 

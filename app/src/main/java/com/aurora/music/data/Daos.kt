@@ -7,6 +7,8 @@ import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
 
+data class PlayRow(val trackId: Long, val playedAt: Long)
+
 @Dao
 interface FavoriteDao {
     @Query("SELECT trackId FROM favorites ORDER BY addedAt DESC")
@@ -24,10 +26,14 @@ interface HistoryDao {
     @Insert
     suspend fun insert(entity: HistoryEntity)
 
+    /** Histórico completo (até o limite do trim): base das playlists inteligentes. */
+    @Query("SELECT trackId, playedAt FROM history ORDER BY playedAt DESC")
+    fun observeAll(): Flow<List<PlayRow>>
+
     @Query("SELECT trackId FROM history ORDER BY playedAt DESC LIMIT 200")
     fun observeRecent(): Flow<List<Long>>
 
-    @Query("DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY playedAt DESC LIMIT 500)")
+    @Query("DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY playedAt DESC LIMIT 5000)")
     suspend fun trim()
 }
 

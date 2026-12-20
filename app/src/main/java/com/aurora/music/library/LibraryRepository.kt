@@ -45,6 +45,7 @@ private data class Row(
     val full: Boolean,
     val lrcId: String?,
     val cover: String?,
+    val genre: String? = null,
 )
 
 private class Doc(val docId: String, val name: String, val modified: Long, val size: Long)
@@ -83,9 +84,14 @@ class LibraryRepository(context: Context) {
         if (loaded) return
         loaded = true
         val tree = folderUri() ?: return
-        rows = readCache()
-        publish(tree)
-        refresh()
+        // Leitura do cache e ordenação saem da thread principal: o app abre na hora.
+        _state.update { it.copy(scanning = true) }
+        scope.launch {
+            rows = readCache()
+            publish(tree)
+            _state.update { it.copy(scanning = false) }
+            refresh()
+        }
     }
 
     fun setFolder(uri: Uri) {
@@ -240,6 +246,7 @@ class LibraryRepository(context: Context) {
                 artist = tag(MediaMetadataRetriever.METADATA_KEY_ARTIST)
                     ?: tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST) ?: r.artist,
                 album = tag(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                genre = tag(MediaMetadataRetriever.METADATA_KEY_GENRE),
                 dur = tag(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L,
                 full = true,
             )
@@ -286,6 +293,8 @@ class LibraryRepository(context: Context) {
                 durationMs = r.dur,
                 coverUri = r.cover?.let { Uri.fromFile(File(coverDir, it)) },
                 lrcUri = r.lrcId?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it) },
+                addedAt = r.modified,
+                genre = r.genre,
             )
         }.sortedWith { a, b -> collator.compare(a.title, b.title) }
         _state.update { it.copy(hasFolder = true, folderName = folderName(tree), tracks = tracks) }
@@ -297,7 +306,7 @@ class LibraryRepository(context: Context) {
                 rows.values.filter { it.full }.joinToString("\n") { r ->
                     listOf(
                         r.docId, r.modified, r.size, r.title, r.artist.orEmpty(), r.album.orEmpty(),
-                        r.dur, r.lrcId.orEmpty(), r.cover.orEmpty(),
+                        r.dur, r.lrcId.orEmpty(), r.cover.orEmpty(), r.genre.orEmpty(),
                     ).joinToString("\t")
                 },
             )
@@ -311,7 +320,8 @@ class LibraryRepository(context: Context) {
                 if (p.size < 9) null
                 else p[0] to Row(
                     p[0], p[1].toLong(), p[2].toLong(), p[3], p[4].ifEmpty { null }, p[5].ifEmpty { null },
-                    p[6].toLong(), true, p[7].ifEmpty { null }, p[8].ifEmpty { null },
+                    // Cache antigo (9 colunas) não tem gênero: volta como "não lido" e é relido uma vez.
+                    p[6].toLong(), p.size > 9, p[7].ifEmpty { null }, p[8].ifEmpty { null }, p.getOrNull(9)?.ifEmpty { null },
                 )
             }.toMap()
         }

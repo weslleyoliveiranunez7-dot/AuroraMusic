@@ -21,7 +21,7 @@ object CrashLogger {
                 val trace = StringWriter().also { error.printStackTrace(PrintWriter(it)) }.toString()
                 val whenText = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.ROOT).format(Date())
                 File(app.filesDir, FILE).writeText(
-                    "Aurora Music 0.2.0-fase1b\n" +
+                    "Panda Music 0.2.0-fase1b\n" +
                         "$whenText | thread: ${thread.name}\n" +
                         "${Build.MANUFACTURER} ${Build.MODEL} | Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n\n" +
                         trace,

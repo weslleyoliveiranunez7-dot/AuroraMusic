@@ -27,6 +27,8 @@ data class PlaybackUiState(
     val repeat: Int = Player.REPEAT_MODE_OFF,
 )
 
+data class QueueEntry(val index: Int, val title: String, val artist: String?, val current: Boolean)
+
 /** A UI nunca fala com o ExoPlayer: só com este controlador (MediaController). */
 class PlaybackController(context: Context) {
 
@@ -34,11 +36,20 @@ class PlaybackController(context: Context) {
     private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
 
+    companion object {
+        /** Instância conectada (a UI roda no mesmo processo). */
+        @Volatile var instance: PlaybackController? = null
+    }
+
+    private val _queueTick = MutableStateFlow(0)
+    /** Muda toda vez que a fila ou a faixa atual mudam. */
+    val queueTick: StateFlow<Int> = _queueTick.asStateFlow()
+
     private val _state = MutableStateFlow(PlaybackUiState())
     val state: StateFlow<PlaybackUiState> = _state.asStateFlow()
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = publish(player)
+        override fun onEvents(player: Player, events: Player.Events) { publish(player); _queueTick.value++ }
     }
 
     fun connect() {
@@ -49,6 +60,7 @@ class PlaybackController(context: Context) {
         f.addListener({
             val c = runCatching { f.get() }.getOrNull() ?: return@addListener
             controller = c
+            instance = this
             VideoHost.player = c
             c.addListener(listener)
             publish(c)
@@ -61,6 +73,7 @@ class PlaybackController(context: Context) {
         future?.let { MediaController.releaseFuture(it) }
         controller = null
         future = null
+        if (instance === this) instance = null
     }
 
     /**
@@ -110,6 +123,56 @@ class PlaybackController(context: Context) {
             }
         }
     }
+    private fun itemOf(t: Track): MediaItem = MediaItem.Builder()
+        .setMediaId(t.id.toString())
+        .setUri(t.uri)
+        .setMediaMetadata(
+            MediaMetadata.Builder()
+                .setTitle(t.title).setArtist(t.artist).setAlbumTitle(t.album).setArtworkUri(t.artworkUri)
+                .build(),
+        )
+        .build()
+
+    /** Toca logo depois da faixa atual (ou começa a tocar, se não há fila). */
+    fun playNext(t: Track) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) { playQueue(listOf(t), 0); return }
+        c.addMediaItem(c.currentMediaItemIndex + 1, itemOf(t))
+    }
+
+    /** Coloca no fim da fila. */
+    fun addToQueue(t: Track) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) { playQueue(listOf(t), 0); return }
+        c.addMediaItem(itemOf(t))
+    }
+
+    // ---------- Fila ----------
+    fun queue(): List<QueueEntry> {
+        val c = controller ?: return emptyList()
+        return (0 until c.mediaItemCount).map { i ->
+            val m = c.getMediaItemAt(i).mediaMetadata
+            QueueEntry(i, m.title?.toString() ?: "Faixa sem título", m.artist?.toString(), i == c.currentMediaItemIndex)
+        }
+    }
+    fun playIndex(i: Int) { controller?.let { it.seekTo(i, 0L); it.play() } }
+    fun moveItem(from: Int, to: Int) { controller?.moveMediaItem(from, to) }
+    fun removeItem(i: Int) { controller?.removeMediaItem(i) }
+    fun shuffleUpcoming() {
+        val c = controller ?: return
+        val n = c.mediaItemCount
+        for (i in (c.currentMediaItemIndex + 1) until n - 1) {
+            val j = (i until n).random()
+            if (j != i) c.moveMediaItem(j, i)
+        }
+    }
+    fun clearUpcoming() {
+        val c = controller ?: return
+        val from = c.currentMediaItemIndex + 1
+        if (from < c.mediaItemCount) c.removeMediaItems(from, c.mediaItemCount)
+    }
+    fun skipBy(ms: Long) { controller?.let { it.seekTo((it.currentPosition + ms).coerceAtLeast(0L)) } }
+
     fun seekTo(positionMs: Long) { controller?.seekTo(positionMs) }
     fun positionMs(): Long = controller?.currentPosition ?: 0L
 
