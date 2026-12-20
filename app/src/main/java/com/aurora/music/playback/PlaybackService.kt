@@ -34,6 +34,7 @@ class PlaybackService : MediaSessionService() {
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val db by lazy { AppDatabase.get(this) }
 
+    private var effects: AudioEffectsEngine? = null
     private var lastLoggedId: Long? = null
     private var tickerJob: Job? = null
 
@@ -74,6 +75,8 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         player.addListener(listener)
+        AudioSettings.init(this)
+        effects = AudioEffectsEngine(player, mainScope).also { it.start() }
         session = MediaSession.Builder(this, player).build()
         SleepTimer.attach(mainScope) { player.pause() }
         restoreQueue()
@@ -87,6 +90,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         savePosition()
+        effects?.release()
+        effects = null
         SleepTimer.detach()
         tickerJob?.cancel()
         mainScope.cancel()
