@@ -10,6 +10,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.aurora.music.library.Track
+import com.aurora.music.online.VideoHost
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,7 @@ class PlaybackController(context: Context) {
         f.addListener({
             val c = runCatching { f.get() }.getOrNull() ?: return@addListener
             controller = c
+            VideoHost.player = c
             c.addListener(listener)
             publish(c)
         }, ContextCompat.getMainExecutor(appContext))
@@ -55,6 +57,7 @@ class PlaybackController(context: Context) {
 
     fun release() {
         controller?.removeListener(listener)
+        VideoHost.player = null
         future?.let { MediaController.releaseFuture(it) }
         controller = null
         future = null

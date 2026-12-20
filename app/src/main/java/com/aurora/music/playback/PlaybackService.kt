@@ -6,6 +6,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.exoplayer.ExoPlayer
@@ -15,6 +16,11 @@ import com.aurora.music.data.AppDatabase
 import com.aurora.music.data.HistoryEntity
 import com.aurora.music.data.PlaybackStateEntity
 import com.aurora.music.data.QueueItemEntity
+import com.aurora.music.online.OnlineControls
+import com.aurora.music.online.OnlineMediaSourceFactory
+import com.aurora.music.online.OnlineSettings
+import com.aurora.music.online.OnlineStore
+import com.aurora.music.online.OnlineUris
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,12 +53,28 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            warmCache(mediaItem)
             maybeLogHistory()
             savePosition()
         }
 
+        override fun onPlayerError(error: PlaybackException) {
+            // Clipe indisponível (ou rede ruim para a imagem)? volta para só som e continua do mesmo ponto.
+            val item = player.currentMediaItem ?: return
+            val isOnline = item.localConfiguration?.uri?.let { OnlineUris.id(it) } != null
+            if (!isOnline || !OnlineSettings.videoMode) return
+            OnlineSettings.setVideoMode(false, apply = false)
+            val index = player.currentMediaItemIndex
+            val pos = player.currentPosition
+            OnlineControls.apply(player, false)
+            player.seekTo(index, pos)
+            player.prepare()
+            player.play()
+        }
+
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             if (isPlaying) {
+                warmCache(player.currentMediaItem)
                 maybeLogHistory()
                 startTicker()
             } else {
@@ -65,6 +87,7 @@ class PlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(OnlineMediaSourceFactory(this))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -152,6 +175,12 @@ class PlaybackService : MediaSessionService() {
                 savePosition()
             }
         }
+    }
+
+    /** Música online começou: baixa ela inteira para o cache automático (some sozinha quando passar do limite). */
+    private fun warmCache(item: MediaItem?) {
+        val id = item?.localConfiguration?.uri?.let { OnlineUris.id(it) } ?: return
+        OnlineStore.warm(id)
     }
 
     private fun maybeLogHistory() {
