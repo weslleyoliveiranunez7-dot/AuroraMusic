@@ -258,6 +258,9 @@ object YouTube {
 
     // ---------- Links de áudio/vídeo ----------
 
+    /** Esquece o link guardado: o próximo pedido busca um novo (link expirado / 403). */
+    fun invalidate(id: String) { streamCache.remove(id) }
+
     /** Links diretos (áudio AAC e vídeo H.264 só-imagem). Guardados em memória até perto de expirar. */
     fun streams(id: String): Streams? {
         streamCache[id]?.let { if (it.expiresAt > System.currentTimeMillis() + 120_000) return it }
