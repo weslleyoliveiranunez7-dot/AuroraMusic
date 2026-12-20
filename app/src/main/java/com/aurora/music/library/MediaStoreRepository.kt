@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.Collator
 
 /** Varredura das músicas do aparelho via MediaStore (sem copiar nada). */
 class MediaStoreRepository(private val context: Context) {
@@ -26,29 +27,36 @@ class MediaStoreRepository(private val context: Context) {
             MediaStore.Audio.Media.DURATION,
         )
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0"
-        val order = "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC"
 
         val result = ArrayList<Track>()
-        context.contentResolver.query(collection, projection, selection, null, order)?.use { c ->
-            val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-            val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
-            val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
-            val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
-            val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
-            val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-            while (c.moveToNext()) {
-                val id = c.getLong(idCol)
-                result += Track(
-                    id = id,
-                    uri = ContentUris.withAppendedId(collection, id),
-                    title = c.getString(titleCol)?.takeIf { it.isNotBlank() } ?: "Faixa sem título",
-                    artist = c.getString(artistCol).cleanUnknown(),
-                    album = c.getString(albumCol).cleanUnknown(),
-                    albumId = c.getLong(albumIdCol),
-                    durationMs = c.getLong(durCol),
-                )
+        try {
+            // Sem sortOrder: o Android 10+ recusa "COLLATE LOCALIZED" e derrubava o app.
+            context.contentResolver.query(collection, projection, selection, null, null)?.use { c ->
+                val idCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
+                val titleCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
+                val artistCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
+                val albumCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
+                val albumIdCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM_ID)
+                val durCol = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                while (c.moveToNext()) {
+                    val id = c.getLong(idCol)
+                    result += Track(
+                        id = id,
+                        uri = ContentUris.withAppendedId(collection, id),
+                        title = c.getString(titleCol)?.takeIf { it.isNotBlank() } ?: "Faixa sem título",
+                        artist = c.getString(artistCol).cleanUnknown(),
+                        album = c.getString(albumCol).cleanUnknown(),
+                        albumId = c.getLong(albumIdCol),
+                        durationMs = c.getLong(durCol),
+                    )
+                }
             }
+        } catch (_: Exception) {
+            // Biblioteca vazia é melhor que um crash; a tela mostra "nenhuma música".
         }
+
+        val collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
+        result.sortWith { a, b -> collator.compare(a.title, b.title) }
         result
     }
 
