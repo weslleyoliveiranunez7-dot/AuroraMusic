@@ -158,9 +158,12 @@ private fun AmbientContent(
         val window = context.findActivity()?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         view.keepScreenOn = true
+        val oldBrightness = window?.attributes?.screenBrightness ?: -1f
+        if (AmbientSettings.saver) window?.let { w -> w.attributes = w.attributes.also { it.screenBrightness = 0.12f } }
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose {
+            window?.let { w -> w.attributes = w.attributes.also { it.screenBrightness = oldBrightness } }
             view.keepScreenOn = false
             controller?.show(WindowInsetsCompat.Type.systemBars())
         }
@@ -186,7 +189,17 @@ private fun AmbientContent(
         while (true) {
             val p = tl.posAt(positionProvider() + offsetMs)
             if (p != pos) pos = p
-            delay(if (state.isPlaying) 50L else 400L)
+            delay(if (state.isPlaying) 80L else 1_000L)
+        }
+    }
+
+    // Economia: pausado por 2 min → sai e deixa a tela apagar sozinha.
+    if (AmbientSettings.saver) {
+        LaunchedEffect(state.isPlaying) {
+            if (!state.isPlaying) {
+                delay(120_000L)
+                onClose()
+            }
         }
     }
 

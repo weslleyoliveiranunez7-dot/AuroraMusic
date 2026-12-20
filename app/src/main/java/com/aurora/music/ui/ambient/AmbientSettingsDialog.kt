@@ -47,6 +47,7 @@ fun AmbientSettingsDialog(visible: Boolean, onDismiss: () -> Unit, onPreview: ()
                 }
                 SwitchRow("Mostrar relógio", AmbientSettings.showClock) { AmbientSettings.setShowClock(it) }
                 SwitchRow("Luzes ao redor da tela", AmbientSettings.lights) { AmbientSettings.setLights(it) }
+                SwitchRow("Economizar bateria (escurece e sai ao pausar)", AmbientSettings.saver) { AmbientSettings.setSaver(it) }
                 Spacer(Modifier.height(12.dp))
                 Text("Animação das letras", fontWeight = FontWeight.SemiBold)
                 AmbientStyle.entries.forEach { st ->
