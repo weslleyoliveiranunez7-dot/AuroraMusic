@@ -2,7 +2,6 @@ package com.aurora.music.playback
 
 import android.content.ComponentName
 import android.content.Context
-import android.net.Uri
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -23,6 +22,8 @@ data class PlaybackUiState(
     val title: String? = null,
     val artist: String? = null,
     val durationMs: Long = 0L,
+    val shuffle: Boolean = false,
+    val repeat: Int = Player.REPEAT_MODE_OFF,
 )
 
 /** A UI nunca fala com o ExoPlayer: só com este controlador (MediaController). */
@@ -57,15 +58,6 @@ class PlaybackController(context: Context) {
         future?.let { MediaController.releaseFuture(it) }
         controller = null
         future = null
-    }
-
-    /** Arquivos avulsos escolhidos pelo seletor do sistema. */
-    fun playAll(uris: List<Uri>) {
-        val c = controller ?: return
-        if (uris.isEmpty()) return
-        c.setMediaItems(uris.map { MediaItem.fromUri(it) })
-        c.prepare()
-        c.play()
     }
 
     /**
@@ -104,7 +96,17 @@ class PlaybackController(context: Context) {
     }
 
     fun next() { controller?.seekToNextMediaItem() }
-    fun previous() { controller?.seekToPreviousMediaItem() }
+    fun previous() { controller?.seekToPrevious() } // >3 s: volta ao início; senão, faixa anterior
+    fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+    fun cycleRepeat() {
+        controller?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
     fun seekTo(positionMs: Long) { controller?.seekTo(positionMs) }
     fun positionMs(): Long = controller?.currentPosition ?: 0L
 
@@ -116,6 +118,8 @@ class PlaybackController(context: Context) {
             title = p.mediaMetadata.title?.toString(),
             artist = p.mediaMetadata.artist?.toString(),
             durationMs = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: 0L,
+            shuffle = p.shuffleModeEnabled,
+            repeat = p.repeatMode,
         )
     }
 }
