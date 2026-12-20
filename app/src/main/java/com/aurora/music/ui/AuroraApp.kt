@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
@@ -53,6 +54,11 @@ import com.aurora.music.ambient.AmbientSettings
 import com.aurora.music.data.MusicRepository
 import com.aurora.music.library.LibraryState
 import com.aurora.music.library.Track
+import com.aurora.music.online.OnlineSearch
+import com.aurora.music.online.OnlineSettings
+import com.aurora.music.online.OnlineStore
+import com.aurora.music.online.VideoHost
+import com.aurora.music.ui.online.OnlineScreen
 import com.aurora.music.playback.PlaybackUiState
 import com.aurora.music.playback.SleepTimer
 import com.aurora.music.ui.ambient.AmbientScreen
@@ -67,6 +73,7 @@ private val tabs = listOf(
     NavTab("Início", Icons.Rounded.Home),
     NavTab("Buscar", Icons.Rounded.Search),
     NavTab("Biblioteca", Icons.Rounded.LibraryMusic),
+    NavTab("Online", Icons.Rounded.Public),
 )
 
 @Composable
@@ -120,7 +127,12 @@ fun AuroraApp(
     val playlists by repository.playlists.collectAsState(initial = emptyList())
     val entries by repository.playlistEntries.collectAsState(initial = emptyList())
 
-    val trackById = remember(tracks) { tracks.associateBy { it.id } }
+    val onlineEntries by OnlineStore.entries.collectAsState()
+    val onlineSearch = remember { OnlineSearch(context, scope) }
+    // Músicas online conhecidas entram no mesmo mapa: favoritos, histórico e playlists funcionam com elas.
+    val trackById = remember(tracks, onlineEntries) {
+        tracks.associateBy { it.id } + onlineEntries.values.associate { it.t.trackId to OnlineStore.toTrack(it.t) }
+    }
     val favoriteSet = remember(favoriteIds) { favoriteIds.toSet() }
     val currentTrack = remember(state.mediaId, trackById) { state.mediaId?.toLongOrNull()?.let { trackById[it] } }
     val recent = remember(historyIds, trackById) { historyIds.distinct().mapNotNull { trackById[it] }.take(15) }
@@ -172,14 +184,29 @@ fun AuroraApp(
 
     val accent = currentTrack?.let { CoverLoader.get(it.id)?.accent } ?: CoverLoader.DEFAULT_ACCENT
 
+    // Clipe na tela de descanso: liga o modo vídeo enquanto ela estiver aberta e volta ao normal depois.
+    val ambientShowing = (ambientOn || ambientPreview) && currentTrack != null
+    val isOnlineTrack = currentTrack?.uri?.scheme == "aurora"
+    var autoVideo by remember { mutableStateOf(false) }
+    LaunchedEffect(ambientShowing, AmbientSettings.clip, isOnlineTrack) {
+        val want = ambientShowing && AmbientSettings.clip && isOnlineTrack
+        VideoHost.ambientActive = want
+        if (want && !OnlineSettings.videoMode) {
+            OnlineSettings.setVideoMode(true)
+            autoVideo = true
+        }
+        if (!want && autoVideo) {
+            OnlineSettings.setVideoMode(false)
+            autoVideo = false
+        }
+    }
+
     Box(Modifier.fillMaxSize().background(Sp.Bg)) {
-        if (tracks.isEmpty()) {
-            EmptyLibrary(lib, onPickFolder)
-        } else {
+        run {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     when (tab) {
-                        0 -> HomeScreen(
+                        0 -> if (tracks.isEmpty()) EmptyLibrary(lib, onPickFolder) else HomeScreen(
                             tracks = tracks,
                             recent = recent,
                             onPlay = onPlayQueue,
@@ -198,7 +225,7 @@ fun AuroraApp(
                             onFavorite = { toggleFavorite(it) },
                             onMore = { moreFor(it) },
                         )
-                        else -> LibraryScreen(
+                        2 -> if (tracks.isEmpty()) EmptyLibrary(lib, onPickFolder) else LibraryScreen(
                             chip = chip,
                             onChip = { chip = it },
                             tracks = chipTracks,
@@ -213,6 +240,11 @@ fun AuroraApp(
                             onMore = { moreFor(it) },
                             onNewPlaylist = { dialog = AppDialog.NewPlaylist() },
                             onDeletePlaylist = { dialog = AppDialog.DeletePlaylist(it.id, it.name) },
+                        )
+                        else -> OnlineScreen(
+                            search = onlineSearch,
+                            currentMediaId = state.mediaId,
+                            onPlay = onPlayQueue,
                         )
                     }
                     if (lib.scanning) {

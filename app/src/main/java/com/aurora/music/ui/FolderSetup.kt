@@ -22,6 +22,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +37,7 @@ import com.aurora.music.ui.theme.Sp
 
 /** Primeira abertura: o usuário escolhe a pasta uma única vez (áudios + .lrc ficam dentro dela). */
 @Composable
-fun FolderSetupScreen(onPick: () -> Unit) {
+fun FolderSetupScreen(onPick: () -> Unit, onSkip: () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().background(Sp.Bg).statusBarsPadding().navigationBarsPadding().padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -56,6 +57,8 @@ fun FolderSetupScreen(onPick: () -> Unit) {
         PickButton("Escolher pasta", onPick)
         Spacer(Modifier.height(14.dp))
         Text("Dica: deixe o .lrc com o mesmo nome do áudio.", color = Sp.Dim, fontSize = 12.sp, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        TextButton(onClick = onSkip) { Text("Usar só músicas online por enquanto", color = Sp.Green) }
     }
 }
 

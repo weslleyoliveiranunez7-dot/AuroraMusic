@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Equalizer
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -52,6 +53,10 @@ import androidx.compose.material.icons.rounded.Subject
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import com.aurora.music.online.OnlineSettings
+import com.aurora.music.online.VideoHost
+import com.aurora.music.ui.online.VideoSurface
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Slider
@@ -237,6 +242,12 @@ private fun Content(
                     MenuRow("Adicionar à playlist", Icons.Rounded.PlaylistAdd) { menu = false; onAddToPlaylist() }
                     MenuRow("Equalizador", Icons.Rounded.Equalizer) { menu = false; onEqualizer() }
                     MenuRow("Tela de descanso", Icons.Rounded.AutoAwesome) { menu = false; onAmbient() }
+                    if (track?.uri?.scheme == "aurora") {
+                        MenuRow(
+                            if (OnlineSettings.videoMode) "Só som (economiza dados)" else "Ver o clipe",
+                            Icons.Rounded.Videocam,
+                        ) { menu = false; OnlineSettings.setVideoMode(!OnlineSettings.videoMode) }
+                    }
                 }
             }
         }
@@ -257,6 +268,9 @@ private fun Content(
                             Icon(Icons.Rounded.MusicNote, null, tint = Sp.Dim, modifier = Modifier.size(side / 3))
                         }
                     }
+                }
+                if (OnlineSettings.videoMode && track?.uri?.scheme == "aurora") {
+                    VideoSurface(VideoHost.player, active = !VideoHost.ambientActive, zoom = false, modifier = Modifier.fillMaxSize())
                 }
             }
         }
