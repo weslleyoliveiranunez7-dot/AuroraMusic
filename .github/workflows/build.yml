@@ -22,7 +22,22 @@ jobs:
           gradle-version: 8.14
 
       - name: Build debug APK
-        run: gradle :app:assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --console=plain 2>&1 | tee build.log
+
+      - name: Resumo do erro
+        if: failure()
+        run: |
+          echo "===== ERROS ====="
+          grep -nE "^e: |error:|What went wrong|Could not|Caused by|Unresolved" -A4 build.log | head -80 || true
+
+      - name: Salvar log completo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
 
       - uses: actions/upload-artifact@v4
         with:
