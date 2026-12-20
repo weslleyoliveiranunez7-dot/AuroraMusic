@@ -278,7 +278,8 @@ private fun AmbientContent(
                 .fillMaxSize()
                 .offset { IntOffset(((minute - 4) * 3).dp.roundToPx(), ((minute % 3) - 1) * 4.dp.roundToPx()) },
         ) {
-            val landscape = maxWidth > maxHeight
+            val boxMaxHeight = maxHeight
+            val landscape = maxWidth > boxMaxHeight
             val clockScale = AmbientSettings.clockScale
             val lyricsPane: @Composable (Modifier) -> Unit = { mod ->
                 Box(mod) {
@@ -314,7 +315,7 @@ private fun AmbientContent(
                             AmbientClock(Modifier, scale = clockScale * 0.7f)
                             Spacer(Modifier.height(14.dp))
                         }
-                        CoverCard(cover?.image ?: cover?.soft, accent, state.isPlaying, calm, maxHeight * (if (showClock) 0.4f else 0.55f))
+                        CoverCard(cover?.image ?: cover?.soft, accent, state.isPlaying, calm, boxMaxHeight * (if (showClock) 0.4f else 0.55f))
                         Spacer(Modifier.height(14.dp))
                         NowPlayingMini(meta, progress, accent, big = true)
                     }
