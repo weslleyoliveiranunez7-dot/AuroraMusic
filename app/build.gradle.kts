@@ -15,8 +15,8 @@ android {
         applicationId = "com.aurora.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0-fase1b"
+        versionCode = 5
+        versionName = "0.5.0-fase4"
     }
 
     buildTypes {
@@ -61,4 +61,6 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.haze)
+
+    testImplementation("junit:junit:4.13.2")
 }
