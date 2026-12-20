@@ -1,0 +1,69 @@
+package com.aurora.music.ui.theme
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.aurora.music.R
+
+/** Paleta estilo Spotify: fundo quase preto, cartões cinza escuro, verde como única cor de destaque. */
+object Sp {
+    val Bg = Color(0xFF121212)
+    val Card = Color(0xFF1E1E1E)
+    val Chip = Color(0xFF2A2A2A)
+    val Green = Color(0xFF1DB954)
+    val Dim = Color(0xFFB3B3B3)
+}
+
+/** Gotham (a fonte do Spotify): Light, Book, Medium, Bold e Black. */
+val Gotham = FontFamily(
+    Font(R.font.gotham_light, FontWeight.Light),
+    Font(R.font.gotham_book, FontWeight.Normal),
+    Font(R.font.gotham_medium, FontWeight.Medium),
+    Font(R.font.gotham_medium, FontWeight.SemiBold),
+    Font(R.font.gotham_bold, FontWeight.Bold),
+    Font(R.font.gotham_black, FontWeight.ExtraBold),
+    Font(R.font.gotham_black, FontWeight.Black),
+)
+
+private fun Typography.withFont(f: FontFamily) = copy(
+    displayLarge = displayLarge.copy(fontFamily = f),
+    displayMedium = displayMedium.copy(fontFamily = f),
+    displaySmall = displaySmall.copy(fontFamily = f),
+    headlineLarge = headlineLarge.copy(fontFamily = f),
+    headlineMedium = headlineMedium.copy(fontFamily = f),
+    headlineSmall = headlineSmall.copy(fontFamily = f),
+    titleLarge = titleLarge.copy(fontFamily = f),
+    titleMedium = titleMedium.copy(fontFamily = f),
+    titleSmall = titleSmall.copy(fontFamily = f),
+    bodyLarge = bodyLarge.copy(fontFamily = f),
+    bodyMedium = bodyMedium.copy(fontFamily = f),
+    bodySmall = bodySmall.copy(fontFamily = f),
+    labelLarge = labelLarge.copy(fontFamily = f),
+    labelMedium = labelMedium.copy(fontFamily = f),
+    labelSmall = labelSmall.copy(fontFamily = f),
+)
+
+private val AuroraColors = darkColorScheme(
+    primary = Sp.Green,
+    onPrimary = Color.Black,
+    background = Sp.Bg,
+    surface = Sp.Card,
+    surfaceContainer = Sp.Card,
+    surfaceContainerHigh = Sp.Chip,
+    onBackground = Color.White,
+    onSurface = Color.White,
+)
+
+@Composable
+fun AuroraTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = AuroraColors, typography = Typography().withFont(Gotham)) {
+        ProvideTextStyle(TextStyle(fontFamily = Gotham)) { content() }
+    }
+}
