@@ -60,6 +60,8 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    implementation(libs.haze)
+
 
     testImplementation("junit:junit:4.13.2")
 }
