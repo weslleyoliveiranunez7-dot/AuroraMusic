@@ -521,4 +521,5 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(label, color = if (selected) Color.Black else Color.White, fontSize = 13.sp, maxLines = 1)
-    
+    }
+}
