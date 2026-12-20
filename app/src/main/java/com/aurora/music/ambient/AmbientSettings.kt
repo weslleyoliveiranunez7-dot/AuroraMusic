@@ -1,0 +1,67 @@
+package com.aurora.music.ambient
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.mutableStateOf
+
+/** Animações de letra da tela de descanso. [MIX] alterna entre as outras a cada 2 linhas. */
+enum class AmbientStyle(val id: String, val label: String) {
+    CONSTELLATION("constellation", "Constelação"),
+    MESSAGE("message", "Mensagem"),
+    MAGAZINE("magazine", "Revista"),
+    ONE_BY_ONE("one", "Uma por vez"),
+    POSTER("poster", "Pôster"),
+    AURA("aura", "Aura"),
+    MIX("mix", "Misturar tudo");
+
+    companion object {
+        fun fromId(id: String?): AmbientStyle = entries.firstOrNull { it.id == id } ?: MIX
+    }
+}
+
+/**
+ * Configurações da tela de descanso (SharedPreferences + estado do Compose, para a UI reagir).
+ * Mesmo padrão do AudioSettings: UI e serviço vivem no mesmo processo.
+ */
+object AmbientSettings {
+    private var prefs: SharedPreferences? = null
+
+    private val enabledState = mutableStateOf(true)
+    private val clockState = mutableStateOf(true)
+    private val lightsState = mutableStateOf(true)
+    private val styleState = mutableStateOf(AmbientStyle.MIX)
+
+    val enabled: Boolean get() = enabledState.value
+    val showClock: Boolean get() = clockState.value
+    val lights: Boolean get() = lightsState.value
+    val style: AmbientStyle get() = styleState.value
+
+    fun init(context: Context) {
+        val p = context.applicationContext.getSharedPreferences("ambient", Context.MODE_PRIVATE)
+        prefs = p
+        enabledState.value = p.getBoolean("enabled", true)
+        clockState.value = p.getBoolean("clock", true)
+        lightsState.value = p.getBoolean("lights", true)
+        styleState.value = AmbientStyle.fromId(p.getString("style", null))
+    }
+
+    fun setEnabled(v: Boolean) {
+        enabledState.value = v
+        prefs?.edit()?.putBoolean("enabled", v)?.apply()
+    }
+
+    fun setShowClock(v: Boolean) {
+        clockState.value = v
+        prefs?.edit()?.putBoolean("clock", v)?.apply()
+    }
+
+    fun setLights(v: Boolean) {
+        lightsState.value = v
+        prefs?.edit()?.putBoolean("lights", v)?.apply()
+    }
+
+    fun setStyle(s: AmbientStyle) {
+        styleState.value = s
+        prefs?.edit()?.putString("style", s.id)?.apply()
+    }
+}
