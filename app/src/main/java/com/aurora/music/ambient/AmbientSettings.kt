@@ -29,11 +29,13 @@ object AmbientSettings {
     private val enabledState = mutableStateOf(true)
     private val clockState = mutableStateOf(true)
     private val lightsState = mutableStateOf(true)
+    private val saverState = mutableStateOf(true)
     private val styleState = mutableStateOf(AmbientStyle.MIX)
 
     val enabled: Boolean get() = enabledState.value
     val showClock: Boolean get() = clockState.value
     val lights: Boolean get() = lightsState.value
+    val saver: Boolean get() = saverState.value
     val style: AmbientStyle get() = styleState.value
 
     fun init(context: Context) {
@@ -42,6 +44,7 @@ object AmbientSettings {
         enabledState.value = p.getBoolean("enabled", true)
         clockState.value = p.getBoolean("clock", true)
         lightsState.value = p.getBoolean("lights", true)
+        saverState.value = p.getBoolean("saver", true)
         styleState.value = AmbientStyle.fromId(p.getString("style", null))
     }
 
@@ -58,6 +61,11 @@ object AmbientSettings {
     fun setLights(v: Boolean) {
         lightsState.value = v
         prefs?.edit()?.putBoolean("lights", v)?.apply()
+    }
+
+    fun setSaver(v: Boolean) {
+        saverState.value = v
+        prefs?.edit()?.putBoolean("saver", v)?.apply()
     }
 
     fun setStyle(s: AmbientStyle) {
