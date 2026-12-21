@@ -110,7 +110,8 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        if (!lib.hasFolder && !OnlineSettings.skipFolder) {
+        // TV box: nunca pede pasta, abre direto no modo online
+        if (!BuildConfig.TV_BUILD && !lib.hasFolder && !OnlineSettings.skipFolder) {
             FolderSetupScreen(onPick = { folderPicker.launch(null) }, onSkip = { OnlineSettings.setSkipFolder(true) })
         } else {
             AuroraApp(
@@ -118,7 +119,10 @@ class MainActivity : ComponentActivity() {
                 lib = lib,
                 repository = musicRepository,
                 positionProvider = controller::positionMs,
-                onPickFolder = { folderPicker.launch(null) },
+                onPickFolder = {
+                    if (BuildConfig.TV_BUILD) Toast.makeText(this@MainActivity, "Na TV box o app usa só o modo online", Toast.LENGTH_LONG).show()
+                    else folderPicker.launch(null)
+                },
                 onRescan = library::refresh,
                 onPlayQueue = controller::playQueue,
                 onToggle = controller::togglePlay,
