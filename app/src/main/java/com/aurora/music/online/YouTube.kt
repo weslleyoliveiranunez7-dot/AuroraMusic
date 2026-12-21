@@ -119,6 +119,14 @@ object YouTube {
 
     // ---------- Busca ----------
 
+    /** Modo "vídeos de tudo": mantém o título original e usa o canal como autor. */
+    private val rawMode = ThreadLocal.withInitial { false }
+
+    fun searchVideos(query: String): List<OnlineTrack>? {
+        rawMode.set(true)
+        try { return search(query) } finally { rawMode.set(false) }
+    }
+
     fun search(query: String): List<OnlineTrack>? =
         ask("search", JSONObject().put("query", query)) { r ->
             val found = ArrayList<OnlineTrack>()
@@ -161,7 +169,7 @@ object YouTube {
         if (!dur.matches(Regex("^\\d+:\\d\\d(:\\d\\d)?$"))) return null // ao vivo / sem duração
         val secs = seconds(dur)
         if (secs <= 60) return null // sem Shorts
-        val (artist, name) = Clean.split(title, channel)
+        val (artist, name) = if (rawMode.get() == true) Clean.artist(channel) to title else Clean.split(title, channel)
         val score = (if (channel.endsWith("- Topic")) 3 else 0) + (if (channel.contains("VEVO", true) || channel.contains("official", true)) 2 else 0)
         return OnlineTrack(id, name, artist, secs, score)
     }
@@ -257,6 +265,9 @@ object YouTube {
         }?.distinctBy { it.id }
 
     // ---------- Links de áudio/vídeo ----------
+
+    /** Esquece o link guardado: o próximo pedido busca um novo (link expirado / 403). */
+    fun invalidate(id: String) { streamCache.remove(id) }
 
     /** Links diretos (áudio AAC e vídeo H.264 só-imagem). Guardados em memória até perto de expirar. */
     fun streams(id: String): Streams? {

@@ -98,7 +98,8 @@ private fun Thumb(id: String, size: Dp) {
 internal fun OChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.clip(RoundedCornerShape(50)).background(if (selected) Sp.Green else Sp.Chip)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+            .border(1.dp, if (selected) Color.Transparent else Sp.Line, RoundedCornerShape(50))
+            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(label, color = if (selected) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
@@ -188,28 +189,28 @@ fun OnlineScreen(
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Online", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text("Online", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
             OChip("Só som", !OnlineSettings.videoMode) { OnlineSettings.setVideoMode(false) }
             Spacer(Modifier.width(8.dp))
             OChip("Vídeo", OnlineSettings.videoMode) { OnlineSettings.setVideoMode(true) }
         }
         Row(
-            Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(48.dp).clip(RoundedCornerShape(8.dp)).background(Color.White),
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(50.dp).clip(RoundedCornerShape(50)).background(Sp.Chip).border(1.dp, Sp.Line, RoundedCornerShape(50)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Search, null, tint = Color.Black, modifier = Modifier.padding(horizontal = 12.dp).size(24.dp))
+            Icon(Icons.Rounded.Search, null, tint = Sp.Green, modifier = Modifier.padding(horizontal = 14.dp).size(24.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("Artista, música ou álbum", color = Color(0xFF6A6A6A), fontSize = 16.sp, maxLines = 1)
+                if (query.isEmpty()) Text("Artista, música ou álbum", color = Sp.Dim, fontSize = 16.sp, maxLines = 1)
                 BasicTextField(
                     value = query, onValueChange = { query = it }, singleLine = true,
-                    textStyle = TextStyle(color = Color.Black, fontSize = 16.sp),
-                    cursorBrush = SolidColor(Color.Black), modifier = Modifier.fillMaxWidth(),
+                    textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                    cursorBrush = SolidColor(Sp.Green), modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { section = 0; go() }),
                 )
             }
             if (query.isNotEmpty()) {
-                IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Limpar busca", tint = Color.Black) }
+                IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Limpar busca", tint = Sp.Dim) }
             }
         }
         Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -1,0 +1,52 @@
+name: Build APKs (celular e TV)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # Sem gradle wrapper no repositório: instala o Gradle direto
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14
+
+      - name: Compilar celular e TV
+        run: |
+          set -o pipefail
+          gradle assemblePhoneRelease assembleTvRelease --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Resumo do erro
+        if: failure()
+        run: |
+          echo "===== ERROS ====="
+          grep -nE "^e: |error:|What went wrong|Could not|Caused by|Unresolved" -A4 build.log | head -80 || true
+
+      - name: Salvar log completo
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+
+      - name: APK do celular
+        uses: actions/upload-artifact@v4
+        with:
+          name: Panda-Play-celular
+          path: app/build/outputs/apk/phone/release/*.apk
+
+      - name: APK da TV box
+        uses: actions/upload-artifact@v4
+        with:
+          name: Panda-Play-TV
+          path: app/build/outputs/apk/tv/release/*.apk

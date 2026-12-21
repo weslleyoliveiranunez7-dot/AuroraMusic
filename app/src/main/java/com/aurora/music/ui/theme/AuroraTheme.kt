@@ -14,12 +14,14 @@ import com.aurora.music.R
 
 /** Paleta estilo Spotify: fundo quase preto, cartões cinza escuro, verde como única cor de destaque. */
 object Sp {
-    val Bg: Color get() = if (AppAppearance.amoled) Color.Black else Color(0xFF121212)
-    val Card: Color get() = if (AppAppearance.amoled) Color(0xFF0C0C0C) else Color(0xFF1E1E1E)
-    val Chip: Color get() = if (AppAppearance.amoled) Color(0xFF1A1A1A) else Color(0xFF2A2A2A)
+    val Bg: Color get() = if (AppAppearance.amoled) Color.Black else Color(0xFF0D0D12)
+    val Card: Color get() = if (AppAppearance.amoled) Color(0xFF0B0B0F) else Color(0xFF17171E)
+    val Chip: Color get() = if (AppAppearance.amoled) Color(0xFF18181F) else Color(0xFF24242E)
     /** Cor de destaque do app (personalizável em Ajustes). */
     val Green: Color get() = AppAppearance.accent
-    val Dim = Color(0xFFB3B3B3)
+    val Dim = Color(0xFFB3B3C0)
+    /** Contorno fino de luz usado em cartões, barras e chips. */
+    val Line = Color.White.copy(alpha = 0.09f)
 }
 
 /** Gotham (a fonte do Spotify): Light, Book, Medium, Bold e Black. */
