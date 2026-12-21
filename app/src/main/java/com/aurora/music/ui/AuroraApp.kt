@@ -8,6 +8,28 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.ui.graphics.Brush
+import com.aurora.music.ui.videos.VideosScreen
+import com.aurora.music.ui.iptv.IptvPlayer
+import com.aurora.music.ui.iptv.IptvScreen
+import com.aurora.music.ui.cloud.CloudGamesScreen
+import com.aurora.music.ui.cloud.CloudPlayer
+import com.aurora.music.ui.radio.RadioScreen
+import com.aurora.music.ui.addons.AddonsScreen
+import com.aurora.music.ui.addons.AddonPlayer
+import com.aurora.music.ui.addons.Playing
+import com.aurora.music.ui.online.OChip
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.rounded.SportsEsports
+import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -87,6 +109,9 @@ private val tabs = listOf(
     NavTab("Buscar", Icons.Rounded.Search),
     NavTab("Biblioteca", Icons.Rounded.LibraryMusic),
     NavTab("Online", Icons.Rounded.Public),
+    NavTab("Vídeos", Icons.Rounded.VideoLibrary),
+    NavTab("Filmes", Icons.Rounded.Movie),
+    NavTab("Jogos", Icons.Rounded.SportsEsports),
 )
 
 @Composable
@@ -123,6 +148,11 @@ fun AuroraApp(
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showAmbientSettings by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    var cloudOpen by remember { mutableStateOf(false) }
+    var showIptv by rememberSaveable { mutableStateOf(false) }
+    var radioOpen by remember { mutableStateOf(false) }
+    var iptvTitle by rememberSaveable { mutableStateOf("") }
+    var iptvUrl by rememberSaveable { mutableStateOf<String?>(null) }
 
     // Tela de descanso: liga ao deitar o celular tocando; "sair" vale até pegar o celular de novo.
     val ambientEnabled = AmbientSettings.enabled
@@ -227,9 +257,15 @@ fun AuroraApp(
         }
     }
 
+    remember { Tv.init(context) }
+    LaunchedEffect(Tv.active) { Tv.applyOrientation(context) }
+    val isTv = Tv.active
+
     Box(Modifier.fillMaxSize().background(Sp.Bg)) {
         run {
-            Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxSize()) {
+            if (isTv) TvRail(tabs.map { it.label to it.icon }, tab) { tab = it; openPlaylistId = null; openSmartId = null; showTop = false }
+            Column(Modifier.weight(1f).fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
                     if (showTop) Top50Screen(
                         top = top,
@@ -247,6 +283,12 @@ fun AuroraApp(
                             onSettings = { showSettings = true },
                             smart = smart,
                             onOpenSmart = { chip = 4; openPlaylistId = null; openSmartId = it.id; tab = 2 },
+                            onVideos = { tab = 4 },
+                            onRadio = {
+                                if (state.isPlaying) onToggle()
+                                VideoHost.player?.pause()
+                                radioOpen = true
+                            },
                             topSection = { Top50HomeCards(top, onOpenTop = { showTop = true }, onOpenPost = { showPostId = it }) },
                         )
                         1 -> SearchScreen(
@@ -286,11 +328,27 @@ fun AuroraApp(
                                 Toast.makeText(context, "Salva em Playlists: ${sp.name}", Toast.LENGTH_SHORT).show()
                             },
                         )
-                        else -> OnlineScreen(
+                        3 -> OnlineScreen(
                             search = onlineSearch,
                             currentMediaId = state.mediaId,
                             onPlay = onPlayQueue,
                         )
+                        4 -> VideosScreen(
+                            currentMediaId = state.mediaId,
+                            onPlay = onPlayQueue,
+                            onOpenPlayer = { showNow = true },
+                        )
+                        5 -> Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.statusBarsPadding().padding(16.dp, 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OChip("Addons", !showIptv) { showIptv = false }
+                                OChip("IPTV", showIptv) { showIptv = true }
+                            }
+                            Box(Modifier.weight(1f).consumeWindowInsets(WindowInsets.statusBars)) {
+                                val play = { t: String, u: String -> VideoHost.player?.pause(); iptvTitle = t; iptvUrl = u }
+                                if (showIptv) IptvScreen(onPlay = play) else AddonsScreen()
+                            }
+                        }
+                        else -> CloudGamesScreen(onPlay = { cloudOpen = true })
                     }
                     if (lib.scanning) {
                         LinearProgressIndicator(
@@ -311,7 +369,8 @@ fun AuroraApp(
                         onFavorite = { currentTrack?.let { toggleFavorite(it) } },
                     )
                 }
-                BottomNav(tab) { tab = it; openPlaylistId = null; openSmartId = null; showTop = false }
+                if (!isTv) BottomNav(tab) { tab = it; openPlaylistId = null; openSmartId = null; showTop = false }
+            }
             }
         }
 
@@ -367,6 +426,10 @@ fun AuroraApp(
                 ambientDismissed = true
             },
         )
+        iptvUrl?.let { u -> IptvPlayer(iptvTitle, u) { iptvUrl = null } }
+        if (cloudOpen) CloudPlayer { cloudOpen = false }
+        Playing.request?.let { r -> AddonPlayer(r) { Playing.request = null } }
+        if (radioOpen) RadioScreen { radioOpen = false }
     }
 
     AmbientSettingsDialog(
@@ -432,7 +495,7 @@ fun AuroraApp(
             onAddPlaylist = { dialog = AppDialog.AddToPlaylist(d.track) },
             onFavorite = { toggleFavorite(d.track) },
             onShare = {
-                val text = "Ouvindo ${d.track.title}" + (d.track.artist?.let { " — $it" } ?: "") + " no Panda Music"
+                val text = "Ouvindo ${d.track.title}" + (d.track.artist?.let { " — $it" } ?: "") + " no Panda Play"
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_TEXT, text)
@@ -482,21 +545,34 @@ fun AuroraApp(
 
 @Composable
 private fun BottomNav(selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Sp.Bg.copy(alpha = 0.95f)).navigationBarsPadding().padding(vertical = 6.dp)) {
-        tabs.forEachIndexed { i, t ->
-            val sel = i == selected
-            Column(
-                Modifier.weight(1f)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }
-                    .padding(vertical = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.clip(RoundedCornerShape(50)).background(if (sel) Sp.Green.copy(alpha = 0.22f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 4.dp),
+    Box(
+        Modifier.fillMaxWidth()
+            .background(Brush.verticalGradient(listOf(Color.Transparent, Sp.Bg.copy(alpha = 0.92f))))
+            .navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Sp.Card.copy(alpha = 0.97f))
+                .border(1.dp, Sp.Line, RoundedCornerShape(30.dp)).padding(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEachIndexed { i, t ->
+                val sel = i == selected
+                val w by animateFloatAsState(if (sel) 2.1f else 1f, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), label = "navW")
+                Row(
+                    Modifier.weight(w).height(46.dp).clip(RoundedCornerShape(24.dp))
+                        .background(if (sel) Sp.Green.copy(alpha = 0.22f) else Color.Transparent)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(t.icon, null, tint = if (sel) Sp.Green else Sp.Dim, modifier = Modifier.size(24.dp))
+                    Icon(t.icon, t.label, tint = if (sel) Sp.Green else Sp.Dim, modifier = Modifier.size(22.dp))
+                    AnimatedVisibility(visible = sel) {
+                        Text(
+                            t.label, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                            maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 5.dp),
+                        )
+                    }
                 }
-                Text(t.label, color = if (sel) Color.White else Sp.Dim, fontSize = 11.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal)
             }
         }
     }
@@ -574,12 +650,13 @@ private fun SettingsDialog(
                         onCheckedChange = { com.aurora.music.ui.theme.AppAppearance.setAmoled(it) },
                     )
                 }
+                SettingRow("Modo TV (horizontal e controle remoto): ${Tv.label()}", Icons.Rounded.Movie) { Tv.cycle(ctx) }
                 SettingRow("Equalizador", Icons.Rounded.Equalizer) { onDismiss(); onEqualizer() }
                 SettingRow("Temporizador de sono", Icons.Rounded.Bedtime) { onDismiss(); onSleep() }
                 SettingRow("Estatísticas", Icons.Rounded.Equalizer) { onDismiss(); onStats() }
                 SettingRow("Fila de reprodução", Icons.Rounded.QueueMusic) { showQueue = true }
                 SettingRow("Velocidade e ferramentas", Icons.Rounded.Speed) { showTools = true }
-                SettingRow("Backup das configurações", Icons.Rounded.Backup) { exportLauncher.launch("panda-music-backup.json") }
+                SettingRow("Backup das configurações", Icons.Rounded.Backup) { exportLauncher.launch("panda-play-backup.json") }
                 SettingRow("Restaurar backup", Icons.Rounded.Restore) { importLauncher.launch(arrayOf("application/json", "*/*")) }
                 SettingRow("Restaurar visual padrão", Icons.Rounded.Refresh) {
                     com.aurora.music.ui.theme.AppAppearance.setAccent(0)

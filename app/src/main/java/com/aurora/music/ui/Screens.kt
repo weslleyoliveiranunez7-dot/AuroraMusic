@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -87,6 +88,8 @@ fun HomeScreen(
     smart: List<SmartPlaylist> = emptyList(),
     onOpenSmart: (SmartPlaylist) -> Unit = {},
     topSection: @Composable () -> Unit = {},
+    onVideos: () -> Unit = {},
+    onRadio: () -> Unit = {},
 ) {
     val greeting = remember {
         when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
@@ -99,7 +102,7 @@ fun HomeScreen(
     val mix = remember(tracks) { tracks.shuffled().take(12) }
 
     Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxWidth().height(320.dp).background(Brush.verticalGradient(listOf(Sp.Green.copy(alpha = 0.32f), Color.Transparent))))
+    Box(Modifier.fillMaxWidth().height(380.dp).background(Brush.verticalGradient(listOf(Sp.Green.copy(alpha = 0.38f), Sp.Green.copy(alpha = 0.10f), Color.Transparent))))
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
         item {
             Row(
@@ -107,7 +110,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(greeting, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(greeting, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black)
                     Text("${tracks.size} músicas na sua biblioteca", color = Sp.Dim, fontSize = 13.sp)
                 }
                 IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Ajustes", tint = Color.White) }
@@ -129,6 +132,14 @@ fun HomeScreen(
                 }
             }
         }
+        item { VideoBanner(onVideos) }
+        item {
+            androidx.compose.material3.Text(
+                "📻  Rádio e vinil", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp)).background(Sp.Card).clickable(onClick = onRadio).padding(20.dp),
+            )
+        }
         item { topSection() }
         if (smart.isNotEmpty()) {
             item { SectionTitle("Playlists inteligentes") }
@@ -147,9 +158,27 @@ fun HomeScreen(
 }
 
 @Composable
+private fun VideoBanner(onClick: () -> Unit) {
+    Row(
+        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(84.dp).clip(RoundedCornerShape(20.dp))
+            .background(Brush.horizontalGradient(listOf(Sp.Green.copy(alpha = 0.85f), Color(0xFF6D28D9))))
+            .clickable(onClick = onClick).padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Área de Vídeos", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+            Text("Todo tipo de vídeo, sem sair do app", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
+        }
+        Box(Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.PlayArrow, "Abrir vídeos", tint = Color.White, modifier = Modifier.size(28.dp))
+        }
+    }
+}
+
+@Composable
 private fun GradientTile(icon: ImageVector, c1: Long, c2: Long) {
     Box(
-        Modifier.size(56.dp).background(Brush.linearGradient(listOf(Color(c1), Color(c2)))),
+        Modifier.size(58.dp).background(Brush.linearGradient(listOf(Color(c1), Color(c2)))),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
 }
@@ -157,7 +186,7 @@ private fun GradientTile(icon: ImageVector, c1: Long, c2: Long) {
 @Composable
 private fun QuickTile(q: Quick, modifier: Modifier) {
     Row(
-        modifier.height(56.dp).clip(RoundedCornerShape(12.dp)).background(Sp.Chip.copy(alpha = 0.85f)).clickable(onClick = q.onClick),
+        modifier.height(58.dp).clip(RoundedCornerShape(14.dp)).background(Sp.Chip.copy(alpha = 0.85f)).border(1.dp, Sp.Line, RoundedCornerShape(14.dp)).clickable(onClick = q.onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         q.leading()
@@ -171,7 +200,7 @@ private fun QuickTile(q: Quick, modifier: Modifier) {
 @Composable
 private fun SectionTitle(text: String) {
     Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(4.dp).height(22.dp).clip(RoundedCornerShape(50)).background(Sp.Green))
+        Box(Modifier.width(5.dp).height(24.dp).clip(RoundedCornerShape(50)).background(Brush.verticalGradient(listOf(Sp.Green, Sp.Green.copy(alpha = 0.3f)))))
         Spacer(Modifier.width(10.dp))
         Text(text, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
     }
@@ -207,22 +236,22 @@ fun SearchScreen(
     onMore: (Track) -> Unit,
 ) {
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        Text("Buscar", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp))
+        Text("Buscar", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp))
         Row(
-            Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(48.dp).clip(RoundedCornerShape(8.dp)).background(Color.White),
+            Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(50.dp).clip(RoundedCornerShape(50)).background(Sp.Chip).border(1.dp, Sp.Line, RoundedCornerShape(50)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Rounded.Search, null, tint = Color.Black, modifier = Modifier.padding(horizontal = 12.dp).size(24.dp))
+            Icon(Icons.Rounded.Search, null, tint = Sp.Green, modifier = Modifier.padding(horizontal = 14.dp).size(24.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("O que você quer ouvir?", color = Color(0xFF6A6A6A), fontSize = 16.sp, maxLines = 1)
+                if (query.isEmpty()) Text("O que você quer ouvir?", color = Sp.Dim, fontSize = 16.sp, maxLines = 1)
                 BasicTextField(
                     value = query, onValueChange = onQuery, singleLine = true,
-                    textStyle = TextStyle(color = Color.Black, fontSize = 16.sp),
-                    cursorBrush = SolidColor(Color.Black), modifier = Modifier.fillMaxWidth(),
+                    textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
+                    cursorBrush = SolidColor(Sp.Green), modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (query.isNotEmpty()) {
-                IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, "Limpar busca", tint = Color.Black) }
+                IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, "Limpar busca", tint = Sp.Dim) }
             }
         }
         Spacer(Modifier.height(8.dp))

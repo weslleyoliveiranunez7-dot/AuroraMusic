@@ -15,12 +15,29 @@ android {
         applicationId = "com.aurora.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0-spotify"
+        versionCode = 22
+        versionName = "0.22.0"
+    }
+
+    // duas versões do mesmo app: celular e TV box (a TV já abre no modo TV e tem outro id, então convivem)
+    flavorDimensions += "device"
+    productFlavors {
+        create("phone") {
+            dimension = "device"
+            buildConfigField("boolean", "TV_BUILD", "false")
+        }
+        create("tv") {
+            dimension = "device"
+            applicationIdSuffix = ".tv"
+            versionNameSuffix = "-tv"
+            buildConfigField("boolean", "TV_BUILD", "true")
+        }
     }
 
     buildTypes {
         release {
+            // assinada com a chave de debug: instala direto (sideload), sem precisar de keystore
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -34,6 +51,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -54,6 +72,8 @@ dependencies {
     implementation(libs.androidx.compose.icons.extended)
 
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.androidx.media3.exoplayer.hls)
+    implementation(libs.androidx.webkit)
     implementation(libs.androidx.media3.session)
     implementation(libs.androidx.media3.ui)
 
