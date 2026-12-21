@@ -120,7 +120,10 @@ object YouTube {
     // ---------- Busca ----------
 
     /** Modo "vídeos de tudo": mantém o título original e usa o canal como autor. */
-    private val rawMode = ThreadLocal.withInitial { false }
+    // ThreadLocal.withInitial só existe no Android 8+
+    private val rawMode = object : ThreadLocal<Boolean>() {
+        override fun initialValue() = false
+    }
 
     fun searchVideos(query: String): List<OnlineTrack>? {
         rawMode.set(true)
