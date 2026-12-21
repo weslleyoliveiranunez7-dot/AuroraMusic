@@ -172,7 +172,10 @@ private fun LyricsContent(
         }
     }
     fun importFile() = importLauncher.launch(arrayOf("*/*"))
-    fun pickFolder() = folderLauncher.launch(null)
+    fun pickFolder() {
+        // TV box não tem seletor de pastas
+        if (!com.aurora.music.BuildConfig.TV_BUILD) folderLauncher.launch(null)
+    }
 
     Box(
         Modifier

@@ -274,7 +274,7 @@ fun AuroraApp(
                         onPlay = onPlayQueue,
                         onOpenPost = { showPostId = it },
                     ) else when (tab) {
-                        0 -> if (tracks.isEmpty()) EmptyLibrary(lib, onPickFolder) else HomeScreen(
+                        0 -> if (tracks.isEmpty() && !com.aurora.music.BuildConfig.TV_BUILD) EmptyLibrary(lib, onPickFolder) else HomeScreen(
                             tracks = tracks,
                             recent = recent,
                             onPlay = onPlayQueue,
@@ -302,7 +302,7 @@ fun AuroraApp(
                             onFavorite = { toggleFavorite(it) },
                             onMore = { moreFor(it) },
                         )
-                        2 -> if (tracks.isEmpty()) EmptyLibrary(lib, onPickFolder) else LibraryScreen(
+                        2 -> if (tracks.isEmpty() && !com.aurora.music.BuildConfig.TV_BUILD) EmptyLibrary(lib, onPickFolder) else LibraryScreen(
                             chip = chip,
                             onChip = { chip = it; openSmartId = null },
                             tracks = chipTracks,
