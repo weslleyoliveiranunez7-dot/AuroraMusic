@@ -98,8 +98,8 @@ object CloudSettings {
         touch = p.getString("touch", "all") ?: "all"
     }
 
-    fun setResolution(v: String) { resolution = v; prefs?.edit()?.putString("res", v)?.apply() }
-    fun setTouch(v: String) { touch = v; prefs?.edit()?.putString("touch", v)?.apply() }
+    fun updateResolution(v: String) { resolution = v; prefs?.edit()?.putString("res", v)?.apply() }
+    fun updateTouch(v: String) { touch = v; prefs?.edit()?.putString("touch", v)?.apply() }
 }
 
 /** O script do Better xCloud (MIT) fica em assets e é lido uma vez só. */
@@ -145,7 +145,7 @@ fun CloudGamesScreen(onPlay: () -> Unit) {
             Title("Qualidade do vídeo")
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("auto" to "Automática", "720p" to "720p", "1080p" to "1080p").forEach { (v, l) ->
-                    OChip(l, CloudSettings.resolution == v) { CloudSettings.setResolution(v) }
+                    OChip(l, CloudSettings.resolution == v) { CloudSettings.updateResolution(v) }
                 }
             }
             Hint("720p gasta menos internet. 1080p fica mais nítido, mas pede uma boa conexão.")
@@ -153,7 +153,7 @@ fun CloudGamesScreen(onPlay: () -> Unit) {
             Title("Controles na tela")
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("all" to "Sempre", "default" to "Automático", "off" to "Desligado").forEach { (v, l) ->
-                    OChip(l, CloudSettings.touch == v) { CloudSettings.setTouch(v) }
+                    OChip(l, CloudSettings.touch == v) { CloudSettings.updateTouch(v) }
                 }
             }
             Hint("Com controle Bluetooth conectado, é só jogar: o controle físico funciona direto.")
