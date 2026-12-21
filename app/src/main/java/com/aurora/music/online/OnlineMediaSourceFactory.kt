@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 
 /**
@@ -19,7 +20,11 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
  */
 class OnlineMediaSourceFactory(context: Context) : MediaSource.Factory {
     private val local = DefaultMediaSourceFactory(context)
-    private val online by lazy { ProgressiveMediaSource.Factory(OnlineStore.playbackFactory()) }
+    // 8 tentativas por trecho (o padrão são 3): quedas curtas de internet não derrubam a música.
+    private val online by lazy {
+        ProgressiveMediaSource.Factory(OnlineStore.playbackFactory())
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(8))
+    }
 
     override fun setDrmSessionManagerProvider(provider: DrmSessionManagerProvider): MediaSource.Factory {
         local.setDrmSessionManagerProvider(provider)

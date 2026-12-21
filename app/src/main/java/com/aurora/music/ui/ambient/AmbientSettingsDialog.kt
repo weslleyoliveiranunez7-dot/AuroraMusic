@@ -62,6 +62,14 @@ fun AmbientSettingsDialog(visible: Boolean, onDismiss: () -> Unit, onPreview: ()
                 SwitchRow("Luzes ao redor da tela", AmbientSettings.lights) { AmbientSettings.setLights(it) }
                 SwitchRow("Economizar bateria (escurece e sai ao pausar)", AmbientSettings.saver) { AmbientSettings.setSaver(it) }
                 SwitchRow("Partículas flutuantes", AmbientSettings.particles) { AmbientSettings.setParticles(it) }
+                SwitchRow("Assistir o clipe no fundo (músicas online)", AmbientSettings.clip) { AmbientSettings.setClip(it) }
+                if (AmbientSettings.clip) {
+                    Text(
+                        "Usa mais dados e bateria. Ao apagar a tela, volta a tocar só o som.",
+                        fontSize = 12.sp,
+                        color = Color.White.copy(alpha = 0.6f),
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 Text("Papel de parede", fontWeight = FontWeight.SemiBold)
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

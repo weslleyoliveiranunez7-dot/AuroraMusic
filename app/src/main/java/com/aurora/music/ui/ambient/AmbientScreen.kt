@@ -96,6 +96,8 @@ import com.aurora.music.ambient.AmbientStyle
 import com.aurora.music.ambient.AmbientWallpaper
 import com.aurora.music.ambient.AmbientTimeline
 import com.aurora.music.library.Track
+import com.aurora.music.online.VideoHost
+import com.aurora.music.ui.online.VideoSurface
 import com.aurora.music.lyrics.LyricsState
 import com.aurora.music.lyrics.LyricsStore
 import com.aurora.music.playback.PlaybackUiState
@@ -258,7 +260,10 @@ private fun AmbientContent(
             },
     ) {
         Backdrop(cover?.image ?: cover?.soft, accent, calm)
-        val dim = if (AmbientSettings.wallpaper == AmbientWallpaper.COVER) AmbientSettings.dim else AmbientSettings.dim * 0.3f
+        // Clipe do YouTube no fundo (o AuroraApp liga o modo vídeo e entrega a imagem para cá).
+        val showClip = AmbientSettings.clip && track?.uri?.scheme == "aurora" && VideoHost.ambientActive
+        if (showClip) VideoSurface(VideoHost.player, active = true, zoom = true, modifier = Modifier.fillMaxSize())
+        val dim = if (AmbientSettings.wallpaper == AmbientWallpaper.COVER || showClip) AmbientSettings.dim else AmbientSettings.dim * 0.3f
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
@@ -278,7 +283,8 @@ private fun AmbientContent(
                 .fillMaxSize()
                 .offset { IntOffset(((minute - 4) * 3).dp.roundToPx(), ((minute % 3) - 1) * 4.dp.roundToPx()) },
         ) {
-            val landscape = maxWidth > maxHeight
+            val boxMaxHeight = maxHeight
+            val landscape = maxWidth > boxMaxHeight
             val clockScale = AmbientSettings.clockScale
             val lyricsPane: @Composable (Modifier) -> Unit = { mod ->
                 Box(mod) {
@@ -314,7 +320,7 @@ private fun AmbientContent(
                             AmbientClock(Modifier, scale = clockScale * 0.7f)
                             Spacer(Modifier.height(14.dp))
                         }
-                        CoverCard(cover?.image ?: cover?.soft, accent, state.isPlaying, calm, maxHeight * (if (showClock) 0.4f else 0.55f))
+                        CoverCard(cover?.image ?: cover?.soft, accent, state.isPlaying, calm, boxMaxHeight * (if (showClock) 0.4f else 0.55f))
                         Spacer(Modifier.height(14.dp))
                         NowPlayingMini(meta, progress, accent, big = true)
                     }

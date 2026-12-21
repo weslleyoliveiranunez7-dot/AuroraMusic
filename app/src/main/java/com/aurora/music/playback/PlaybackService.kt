@@ -1,6 +1,12 @@
+@file:OptIn(UnstableApi::class)
+
 package com.aurora.music.playback
 
+import android.content.Context
 import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -12,6 +18,8 @@ import androidx.compose.runtime.snapshotFlow
 import com.aurora.music.widget.PandaWidget
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -24,6 +32,7 @@ import com.aurora.music.online.OnlineMediaSourceFactory
 import com.aurora.music.online.OnlineSettings
 import com.aurora.music.online.OnlineStore
 import com.aurora.music.online.OnlineUris
+import com.aurora.music.online.YouTube
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -52,6 +61,31 @@ class PlaybackService : MediaSessionService() {
     private var lastLoggedId: Long? = null
     private var tickerJob: Job? = null
 
+    // Reconexão automática (música online): tentativas, espera pela rede e pulo de faixas quebradas.
+    private var retryAttempt = 0
+    private var retryJob: Job? = null
+    private var waitingForNetwork = false
+    private var localSkips = 0
+    private val connectivity by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager }
+
+    private val netCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            mainScope.launch {
+                val stuck = player.playWhenReady && player.playbackState == Player.STATE_IDLE && player.playerError != null
+                if (waitingForNetwork || stuck) {
+                    waitingForNetwork = false
+                    resumePlayback()
+                }
+            }
+        }
+    }
+
+    private fun hasNetwork(): Boolean {
+        val cm = connectivity ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
     private val listener = object : Player.Listener {
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             if (reason == Player.TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED) {
@@ -60,7 +94,17 @@ class PlaybackService : MediaSessionService() {
             }
         }
 
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                retryAttempt = 0
+                waitingForNetwork = false
+                localSkips = 0
+            }
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            retryJob?.cancel()
+            retryAttempt = 0
             warmCache(mediaItem)
             maybeLogHistory()
             savePosition()
@@ -71,17 +115,9 @@ class PlaybackService : MediaSessionService() {
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) { updateWidget() }
 
         override fun onPlayerError(error: PlaybackException) {
-            // Clipe indisponível (ou rede ruim para a imagem)? volta para só som e continua do mesmo ponto.
             val item = player.currentMediaItem ?: return
             val isOnline = item.localConfiguration?.uri?.let { OnlineUris.id(it) } != null
-            if (!isOnline || !OnlineSettings.videoMode) return
-            OnlineSettings.setVideoMode(false, apply = false)
-            val index = player.currentMediaItemIndex
-            val pos = player.currentPosition
-            OnlineControls.apply(player, false)
-            player.seekTo(index, pos)
-            player.prepare()
-            player.play()
+            if (isOnline) scheduleRetry() else skipBroken()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -109,8 +145,18 @@ class PlaybackService : MediaSessionService() {
                 /* handleAudioFocus = */ true,
             )
             .setHandleAudioBecomingNoisy(true)
+            // Tela apagada: mantém CPU e Wi-Fi acordados enquanto toca (sem isso o Android corta a rede e a música para).
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Buffer maior: aguenta quedas curtas de internet sem engasgar.
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(30_000, 90_000, 2_500, 5_000)
+                    .setPrioritizeTimeOverSizeThresholds(true)
+                    .build(),
+            )
             .build()
         player.addListener(listener)
+        runCatching { connectivity?.registerDefaultNetworkCallback(netCallback) }
         AudioSettings.init(this)
         effects = AudioEffectsEngine(player, mainScope).also { it.start() }
         session = MediaSession.Builder(this, player).build()
@@ -148,6 +194,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         current = null
+        retryJob?.cancel()
+        runCatching { connectivity?.unregisterNetworkCallback(netCallback) }
         savePosition()
         effects?.release()
         effects = null
@@ -167,6 +215,54 @@ class PlaybackService : MediaSessionService() {
         PandaWidget.artist = player.mediaMetadata.artist?.toString().orEmpty()
         PandaWidget.playing = player.isPlaying
         PandaWidget.refresh(this)
+    }
+
+    // ---------- Reconexão ----------
+
+    /** Erro numa música online (rede caiu, link expirou...): espera um pouco, pede link novo e continua do mesmo ponto. */
+    private fun scheduleRetry() {
+        retryJob?.cancel()
+        retryAttempt++
+        player.currentMediaItem?.localConfiguration?.uri?.let { OnlineUris.id(it) }?.let { YouTube.invalidate(it) }
+        retryJob = mainScope.launch {
+            if (retryAttempt > 8 && hasNetwork()) {
+                // Tem internet e continua falhando: essa faixa não abre. Segue para a próxima.
+                retryAttempt = 0
+                if (player.hasNextMediaItem()) {
+                    player.seekToNextMediaItem()
+                    player.prepare()
+                }
+                return@launch
+            }
+            delay((1_000L shl (retryAttempt - 1).coerceAtMost(4)).coerceAtMost(15_000L))
+            if (!hasNetwork()) {
+                waitingForNetwork = true // o netCallback acorda quando a internet voltar
+                return@launch
+            }
+            resumePlayback()
+        }
+    }
+
+    private fun resumePlayback() {
+        retryJob?.cancel()
+        if (player.mediaItemCount == 0) return
+        // O clipe é o que mais falha: depois de 2 tentativas, volta para só som.
+        if (retryAttempt >= 2 && OnlineSettings.videoMode) {
+            OnlineSettings.setVideoMode(false, apply = false)
+            OnlineControls.apply(player, false)
+        }
+        val index = player.currentMediaItemIndex
+        val pos = player.currentPosition.coerceAtLeast(0L)
+        player.seekTo(index, pos)
+        player.prepare() // playWhenReady continua como estava: se estava tocando, volta a tocar
+    }
+
+    /** Arquivo local sumiu/quebrou: pula para a próxima em vez de travar (no máximo 5 seguidas). */
+    private fun skipBroken() {
+        if (localSkips >= 5 || !player.hasNextMediaItem()) return
+        localSkips++
+        player.seekToNextMediaItem()
+        player.prepare()
     }
 
     // ---------- Persistência ----------
@@ -243,7 +339,12 @@ class PlaybackService : MediaSessionService() {
 private fun QueueItemEntity.toMediaItem(): MediaItem =
     MediaItem.Builder()
         .setMediaId(mediaId)
-        .setUri(uri)
+        // Fila restaurada de músicas online segue o modo atual (só som / clipe), não o de quando foi salva.
+        .setUri(
+            Uri.parse(uri).let { u ->
+                OnlineUris.id(u)?.let { OnlineUris.make(it, if (OnlineSettings.videoMode) 'm' else 'a') } ?: uri
+            },
+        )
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title)

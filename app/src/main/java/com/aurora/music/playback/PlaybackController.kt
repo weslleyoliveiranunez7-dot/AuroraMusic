@@ -64,16 +64,29 @@ class PlaybackController(context: Context) {
             VideoHost.player = c
             c.addListener(listener)
             publish(c)
+            setVideoTrackEnabled(true)
         }, ContextCompat.getMainExecutor(appContext))
     }
 
     fun release() {
+        // App saiu da tela (tela apagada, outro app): sem imagem o som não depende do vídeo e gasta menos dados.
+        setVideoTrackEnabled(false)
         controller?.removeListener(listener)
         VideoHost.player = null
         future?.let { MediaController.releaseFuture(it) }
         controller = null
         future = null
         if (instance === this) instance = null
+    }
+
+    /** Liga/desliga só a faixa de imagem do clipe (o player vive no mesmo processo, na thread principal). */
+    private fun setVideoTrackEnabled(enabled: Boolean) {
+        val p = PlaybackService.current ?: return
+        runCatching {
+            p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, !enabled)
+                .build()
+        }
     }
 
     /**
