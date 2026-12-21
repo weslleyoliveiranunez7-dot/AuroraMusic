@@ -13,7 +13,7 @@ android {
 
     defaultConfig {
         applicationId = "com.aurora.music"
-        minSdk = 26
+        minSdk = 24
         targetSdk = 36
         versionCode = 22
         versionName = "0.22.0"
@@ -45,6 +45,7 @@ android {
     }
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true // java.time no Android 7
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -62,6 +63,7 @@ kotlin {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
 
