@@ -195,6 +195,20 @@ object IptvStore {
         out.sortedWith(compareBy({ it.season }, { it.number }))
     }
 
+    /** Programação de agora e a seguir (só Xtream, se o provedor enviar). */
+    suspend fun guide(id: String): List<String> = withContext(Dispatchers.IO) {
+        val p = profile
+        if (!p.xtream) return@withContext emptyList()
+        runCatching {
+            val a = JSONObject(get(api(p, "get_short_epg", "&stream_id=$id&limit=3"))).getJSONArray("epg_listings")
+            val hour = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            (0 until a.length()).map { a.getJSONObject(it) }.map {
+                val title = String(android.util.Base64.decode(it.getString("title"), android.util.Base64.DEFAULT))
+                "${hour.format(java.util.Date(it.getLong("start_timestamp") * 1000))}  $title"
+            }
+        }.getOrDefault(emptyList())
+    }
+
     // ---------- M3U ----------
 
     private fun loadM3u(p: IptvProfile): List<IptvItem> {

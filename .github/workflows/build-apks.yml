@@ -8,6 +8,11 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
 
@@ -20,6 +25,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.14
+
+      - name: Preparar chave e versão
+        run: |
+          echo "VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/panda.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/panda.jks" >> "$GITHUB_ENV"
+          fi
+
+      - name: Baixar o Ruffle (jogos Flash)
+        run: |
+          npm pack @ruffle-rs/ruffle@0.1.0-nightly.2025.2.12
+          mkdir -p app/src/main/assets/ruffle
+          tar -xzf ruffle-rs-ruffle-*.tgz -C app/src/main/assets/ruffle --strip-components=1
 
       - name: Compilar celular e TV
         run: |
@@ -50,3 +69,13 @@ jobs:
         with:
           name: Panda-Play-TV
           path: app/build/outputs/apk/tv/release/*.apk
+
+      # só publica a atualização quando a chave fixa existe
+      - name: Publicar em Releases
+        if: env.KEYSTORE_FILE != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/phone/release/*.apk panda-celular.apk
+          cp app/build/outputs/apk/tv/release/*.apk panda-tv.apk
+          gh release create "v$VERSION_CODE" panda-celular.apk panda-tv.apk --title "Panda Play $VERSION_CODE" --notes "Versão automática" --latest

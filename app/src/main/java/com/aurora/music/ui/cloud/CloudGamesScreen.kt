@@ -1,5 +1,6 @@
 package com.aurora.music.ui.cloud
 
+import com.aurora.music.ui.tvFocus
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
@@ -124,8 +125,10 @@ fun CloudGamesScreen(onPlay: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
                 Text("Jogos", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                Text("Xbox Cloud Gaming, direto no app", color = Sp.Dim, fontSize = 13.sp)
+                Text("Jogos de navegador e Xbox na nuvem", color = Sp.Dim, fontSize = 13.sp)
             }
+            com.aurora.music.ui.AreaGamer()
+            Spacer(Modifier.height(18.dp))
             Column(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF14A014), Color(0xFF0A3D0A))))
@@ -138,9 +141,11 @@ fun CloudGamesScreen(onPlay: () -> Unit) {
                 Text("Entre com a sua conta Microsoft e jogue na nuvem, com controles na tela ou com um controle Bluetooth.", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
                 Spacer(Modifier.height(16.dp))
                 Box(
-                    Modifier.clip(RoundedCornerShape(50)).background(Color.White).clickable(onClick = onPlay).padding(horizontal = 28.dp, vertical = 13.dp),
+                    Modifier.clip(RoundedCornerShape(50)).background(Color.White).tvFocus().clickable(onClick = onPlay).padding(horizontal = 28.dp, vertical = 13.dp),
                 ) { Text("Jogar agora", color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.Black) }
             }
+
+            if (XboxAccount.connected) GamesShelf()
 
             Title("Qualidade do vídeo")
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -262,7 +267,7 @@ private fun createWebView(ctx: Context, script: String, onMic: (PermissionReques
             if (xbox && PermissionRequest.RESOURCE_AUDIO_CAPTURE in request.resources) onMic(request) else request.deny()
         }
     }
-    w.loadUrl("https://www.xbox.com/play")
+    w.loadUrl(XboxAccount.launchId ?: "https://www.xbox.com/play")
     w.requestFocus()
     return w
 }
@@ -344,7 +349,7 @@ fun CloudPlayer(onClose: () -> Unit) {
                     Text(if (crashed) "O jogo travou" else "Menu", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.height(14.dp))
                     if (!crashed) MenuButton("Continuar", true) { menu = false }
-                    MenuButton("Recarregar", false) { crashed = false; menu = false; web?.loadUrl("https://www.xbox.com/play") }
+                    MenuButton("Recarregar", false) { crashed = false; menu = false; web?.loadUrl(XboxAccount.launchId ?: "https://www.xbox.com/play") }
                     MenuButton("Sair dos jogos", false, onClose)
                 }
             }
@@ -356,7 +361,7 @@ fun CloudPlayer(onClose: () -> Unit) {
 private fun MenuButton(label: String, primary: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.padding(vertical = 4.dp).fillMaxWidth().height(46.dp).clip(RoundedCornerShape(50))
-            .background(if (primary) Sp.Green else Sp.Chip).clickable(onClick = onClick),
+            .background(if (primary) Sp.Green else Sp.Chip).tvFocus(24).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Text(label, color = if (primary) Color.Black else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
 }

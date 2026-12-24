@@ -24,15 +24,15 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun queue(): QueueDao
 
     companion object {
-        @Volatile private var instance: AppDatabase? = null
+        private val instances = HashMap<String, AppDatabase>()
 
-        fun get(context: Context): AppDatabase =
-            instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    AppDatabase::class.java,
-                    "aurora.db",
-                ).build().also { instance = it }
-            }
+        /** Um banco por perfil; o "main" continua no arquivo antigo, então nada se perde. */
+        fun fileName(profileId: String) = if (profileId == "main") "aurora.db" else "aurora_$profileId.db"
+
+        fun get(context: Context): AppDatabase = synchronized(this) {
+            com.aurora.music.ui.addons.Profiles.init(context.applicationContext)
+            val name = fileName(com.aurora.music.ui.addons.Profiles.current)
+            instances.getOrPut(name) { Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, name).build() }
+        }
     }
 }

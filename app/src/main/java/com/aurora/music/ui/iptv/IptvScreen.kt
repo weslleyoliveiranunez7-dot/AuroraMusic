@@ -75,6 +75,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,6 +95,8 @@ import com.aurora.music.iptv.Kind
 import com.aurora.music.online.VideoHost
 import com.aurora.music.ui.online.OChip
 import com.aurora.music.ui.theme.Sp
+import com.aurora.music.ui.TituloFileira
+import com.aurora.music.ui.tvFocus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Semaphore
@@ -102,7 +105,7 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val imgCache = LruCache<String, ImageBitmap>(140)
+private val imgCache = LruCache<String, ImageBitmap>(com.aurora.music.Leve.cache(140))
 private val imgGate = Semaphore(4)
 
 private val sections = listOf("Filmes", "Séries", "TV ao vivo")
@@ -145,6 +148,7 @@ fun IptvScreen(onPlay: (title: String, url: String) -> Unit) {
         all.filter { (category.isEmpty() || it.category == category) && (q.isEmpty() || it.name.lowercase().contains(q)) }
     }
 
+    BackHandler(enabled = category.isNotEmpty() && openSeries == null && !editing) { category = "" }
     BackHandler(enabled = openSeries != null) { openSeries = null }
     BackHandler(enabled = editing && profile.ready && openSeries == null) { editing = false }
 
@@ -204,6 +208,10 @@ fun IptvScreen(onPlay: (title: String, url: String) -> Unit) {
                             OChip("Tentar de novo", false) { IptvStore.reset(); reload++ }
                         }
                         filtered.isEmpty() -> Text("Nada encontrado.", color = Sp.Dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp))
+                        category.isEmpty() && query.isBlank() -> Fileiras(filtered, kind, onCategory = { category = it }) { c ->
+                            if (c.kind == Kind.SERIES && c.url == null) openSeries = c
+                            else c.url?.let { onPlay(c.name, it) }
+                        }
                         kind == Kind.LIVE -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                             items(filtered.size) { i ->
                                 val c = filtered[i]
@@ -223,7 +231,7 @@ fun IptvScreen(onPlay: (title: String, url: String) -> Unit) {
                             }
                         }
                         else -> LazyVerticalGrid(
-                            columns = GridCells.Fixed(3),
+                            columns = GridCells.Adaptive(104.dp),
                             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -244,10 +252,60 @@ fun IptvScreen(onPlay: (title: String, url: String) -> Unit) {
     }
 }
 
+/** Início da TV no estilo streaming: um destaque e uma fileira por categoria. */
 @Composable
-private fun PosterCard(c: IptvItem, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(14.dp)).background(Sp.Chip).border(1.dp, Sp.Line, RoundedCornerShape(14.dp))) {
+private fun Fileiras(itens: List<IptvItem>, kind: Kind, onCategory: (String) -> Unit, onOpen: (IptvItem) -> Unit) {
+    val grupos = remember(itens) { itens.groupBy { it.category }.toList() }
+    // destaque: sorteado entre os mais bem avaliados que têm capa
+    val destaque = remember(itens) {
+        if (kind == Kind.LIVE) null
+        else itens.filter { !it.poster.isNullOrBlank() }.sortedByDescending { it.rating?.toFloatOrNull() ?: 0f }.take(20).randomOrNull()
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+        destaque?.let { d -> item { DestaqueIptv(d) { onOpen(d) } } }
+        items(grupos.size) { n ->
+            val (nome, lista) = grupos[n]
+            Row(verticalAlignment = Alignment.Bottom) {
+                Box(Modifier.weight(1f)) { TituloFileira(nome.ifBlank { "Outros" }) }
+                if (nome.isNotEmpty()) Text("Ver tudo", color = Sp.Dim, fontSize = 13.sp,
+                    modifier = Modifier.tvFocus().clickable { onCategory(nome) }.padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val visiveis = lista.take(25)
+                items(visiveis.size) { i ->
+                    val c = visiveis[i]
+                    if (kind == Kind.LIVE) Column(Modifier.width(148.dp).tvFocus(6).clickable { onOpen(c) }) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(6.dp)).background(Sp.Chip)) {
+                            RemoteImage(c.poster, Modifier.fillMaxSize().padding(8.dp), 240, ContentScale.Fit)
+                        }
+                        Text(c.name, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    } else PosterCard(c, Modifier.width(112.dp)) { onOpen(c) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestaqueIptv(c: IptvItem, onClick: () -> Unit) {
+    Box(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(380.dp).clip(RoundedCornerShape(12.dp)).background(Sp.Chip)) {
+        RemoteImage(c.poster, Modifier.fillMaxSize(), 800)
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black)))
+        Column(Modifier.align(Alignment.BottomCenter).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(c.name, color = Color.White, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, maxLines = 2,
+                overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Box(Modifier.padding(top = 12.dp).tvFocus(4).clip(RoundedCornerShape(4.dp)).background(Color.White).clickable(onClick = onClick)
+                .padding(horizontal = 24.dp, vertical = 10.dp)) {
+                Text(if (c.url == null) "Ver episódios" else "▶  Assistir", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PosterCard(c: IptvItem, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(modifier.tvFocus(6).clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(2f / 3f).clip(RoundedCornerShape(6.dp)).background(Sp.Chip)) {
             RemoteImage(c.poster, Modifier.fillMaxSize(), 360)
             c.rating?.let {
                 Text("★ $it", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold,
@@ -377,28 +435,17 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, pass
 }
 
 @Composable
-private fun RemoteImage(url: String?, modifier: Modifier, px: Int) {
+private fun RemoteImage(url: String?, modifier: Modifier, px: Int, scale: ContentScale = ContentScale.Crop) {
     val bmp by produceState<ImageBitmap?>(url?.let { imgCache.get(it) }, url) {
         if (url != null && value == null) {
             value = withContext(Dispatchers.IO) {
                 imgGate.withPermit {
-                    runCatching {
-                        val c = URL(url).openConnection() as HttpURLConnection
-                        c.connectTimeout = 8_000
-                        c.readTimeout = 12_000
-                        val bytes = try { c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
-                        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-                        var s = 1
-                        while (o.outWidth / (s * 2) >= px) s *= 2
-                        val o2 = BitmapFactory.Options().apply { inSampleSize = s }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o2)?.asImageBitmap()?.also { imgCache.put(url, it) }
-                    }.getOrNull()
+                    com.aurora.music.ui.ImageCache.load(url, px)?.asImageBitmap()?.also { imgCache.put(url, it) }
                 }
             }
         }
     }
-    bmp?.let { Image(it, null, modifier, contentScale = ContentScale.Crop) }
+    bmp?.let { Image(it, null, modifier, contentScale = scale) }
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -410,12 +457,20 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
 /** Player em tela cheia (paisagem) para filme, episódio ou canal. Canal .m3u8 que falha tenta .ts. */
 @OptIn(UnstableApi::class)
 @Composable
-fun IptvPlayer(title: String, url: String, onClose: () -> Unit) {
+fun IptvPlayer(firstTitle: String, firstUrl: String, onClose: () -> Unit) {
+    var channel by remember(firstUrl) { mutableStateOf(firstTitle to firstUrl) }
+    val title = channel.first
+    val url = channel.second
     val context = LocalContext.current
-    val exo = remember { ExoPlayer.Builder(context).build() }
+    val exo = remember { ExoPlayer.Builder(context).build().also { com.aurora.music.Economia.limit(it) } }
     var current by remember(url) { mutableStateOf(url) }
     var attempt by remember(url) { mutableIntStateOf(0) }
     var failed by remember(url) { mutableStateOf(false) }
+    remember { com.aurora.music.ui.Gostos.init(context); com.aurora.music.ui.Aberturas.init(context) }
+    var intro by remember(url) { mutableStateOf("/movie/" in url.lowercase() && com.aurora.music.ui.Gostos.vinheta) }
+
+    // série: tira "S01E02" do nome para a marcação valer nos outros episódios
+    val chaveAbertura = "iptv:" + if ("/series/" in url.lowercase()) title.replace(Regex("(?i)\\s*[-–|]?\\s*([ST]\\d+\\s*E\\d+|\\d+x\\d+).*"), "") else url
 
     BackHandler(onBack = onClose)
 
@@ -442,8 +497,11 @@ fun IptvPlayer(title: String, url: String, onClose: () -> Unit) {
         failed = false
         exo.setMediaItem(MediaItem.fromUri(current))
         exo.prepare()
-        exo.playWhenReady = true
+        exo.playWhenReady = !intro
     }
+
+    com.aurora.music.ui.JanelinhaEfeito(exo)
+    val small = com.aurora.music.ui.Janelinha.ativa
 
     Box(Modifier.fillMaxSize().background(Color.Black).clickable(enabled = false) {}) {
         AndroidView(
@@ -455,14 +513,23 @@ fun IptvPlayer(title: String, url: String, onClose: () -> Unit) {
                     this.player = exo
                 }
             },
+            update = { it.useController = !small },
         )
-        Row(
+        if (!small) com.aurora.music.ui.ChannelOverlay(title, url) { n, u -> channel = n to u }
+        if (!small) Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            com.aurora.music.ui.CastButton(current, title, { exo.pause() })
             IconButton(onClick = onClose) { Icon(Icons.Rounded.ArrowBack, "Fechar", tint = Color.White) }
-            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(title, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if ("/movie/" in url.lowercase() || "/series/" in url.lowercase()) com.aurora.music.ui.MarcarAbertura(exo, chaveAbertura)
         }
+        // IPTV não informa o id do filme: aqui valem só as marcações feitas por você
+        if (!small && !intro && ("/movie/" in url.lowercase() || "/series/" in url.lowercase())) com.aurora.music.ui.PularTrechos(
+            exo, "iptv:${url.hashCode()}", chaveAbertura, "/series/" in url.lowercase(),
+            Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp),
+        )
         if (failed) {
             Column(Modifier.align(Alignment.Center).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Não foi possível reproduzir. Confira a assinatura e a internet.", color = Color.White, fontSize = 14.sp)
@@ -470,5 +537,6 @@ fun IptvPlayer(title: String, url: String, onClose: () -> Unit) {
                 OChip("Tentar de novo", false) { current = url; attempt++ }
             }
         }
+        if (intro) com.aurora.music.ui.VinhetaFilme { intro = false; exo.play() }
     }
 }

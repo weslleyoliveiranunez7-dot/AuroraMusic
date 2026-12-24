@@ -1,5 +1,6 @@
 package com.aurora.music.ui.online
 
+import com.aurora.music.ui.tvFocus
 import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -76,7 +77,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private object ThumbCache {
-    val lru = LruCache<String, ImageBitmap>(90)
+    val lru = LruCache<String, ImageBitmap>(com.aurora.music.Leve.cache(90))
 }
 
 @Composable
@@ -97,9 +98,9 @@ private fun Thumb(id: String, size: Dp) {
 @Composable
 internal fun OChip(label: String, selected: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.clip(RoundedCornerShape(50)).background(if (selected) Sp.Green else Sp.Chip)
-            .border(1.dp, if (selected) Color.Transparent else Sp.Line, RoundedCornerShape(50))
-            .clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
+        Modifier.clip(RoundedCornerShape(50)).background(if (selected) Color.White else Color.Transparent)
+            .border(1.dp, if (selected) Color.Transparent else Color.White.copy(alpha = .35f), RoundedCornerShape(50))
+            .tvFocus().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp),
     ) {
         Text(label, color = if (selected) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
     }
@@ -222,6 +223,19 @@ fun OnlineScreen(
 
         when (section) {
             0 -> {
+                var sugestoes by remember { mutableStateOf(emptyList<String>()) }
+                var escolhida by remember { mutableStateOf(query) }
+                LaunchedEffect(query) {
+                    sugestoes = emptyList()
+                    if (query.length >= 2 && query != escolhida) {
+                        kotlinx.coroutines.delay(300)
+                        sugestoes = withContext(Dispatchers.IO) { com.aurora.music.online.YouTubeMusic.sugestoes(query) }
+                    }
+                }
+                sugestoes.forEach { s ->
+                    Text(s, color = Color.White, fontSize = 15.sp, maxLines = 1,
+                        modifier = Modifier.fillMaxWidth().clickable { escolhida = s; query = s; search.search(s); keyboard?.hide() }.padding(horizontal = 24.dp, vertical = 9.dp))
+                }
                 Row(Modifier.padding(horizontal = 16.dp).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OChip("Só música", OnlineSettings.musicOnly) {
                         OnlineSettings.setMusicOnly(!OnlineSettings.musicOnly)

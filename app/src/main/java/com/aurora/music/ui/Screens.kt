@@ -53,6 +53,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,150 +77,6 @@ import java.util.Calendar
 
 // ------------------------------------------------------------------ INÍCIO
 
-private class Quick(val title: String, val onClick: () -> Unit, val leading: @Composable () -> Unit)
-
-@Composable
-fun HomeScreen(
-    tracks: List<Track>,
-    recent: List<Track>,
-    onPlay: (List<Track>, Int) -> Unit,
-    onFavorites: () -> Unit,
-    onHistory: () -> Unit,
-    onSettings: () -> Unit,
-    smart: List<SmartPlaylist> = emptyList(),
-    onOpenSmart: (SmartPlaylist) -> Unit = {},
-    topSection: @Composable () -> Unit = {},
-    onVideos: () -> Unit = {},
-    onRadio: () -> Unit = {},
-) {
-    val greeting = remember {
-        when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-            in 0..4 -> "Boa madrugada"
-            in 5..11 -> "Bom dia"
-            in 12..17 -> "Boa tarde"
-            else -> "Boa noite"
-        }
-    }
-    val mix = remember(tracks) { tracks.shuffled().take(12) }
-
-    Box(Modifier.fillMaxSize()) {
-    Box(Modifier.fillMaxWidth().height(380.dp).background(Brush.verticalGradient(listOf(Sp.Green.copy(alpha = 0.38f), Sp.Green.copy(alpha = 0.10f), Color.Transparent))))
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 16.dp, end = 4.dp, top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(greeting, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black)
-                    Text("${tracks.size} músicas na sua biblioteca", color = Sp.Dim, fontSize = 13.sp)
-                }
-                IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Ajustes", tint = Color.White) }
-            }
-        }
-        item {
-            val quick = buildList {
-                add(Quick("Músicas curtidas", onFavorites) { GradientTile(Icons.Rounded.Favorite, 0xFF450AF5, 0xFF8E8EE5) })
-                add(Quick("Aleatório", { onPlay(tracks.shuffled(), 0) }) { GradientTile(Icons.Rounded.Shuffle, 0xFF1DB954, 0xFF0B6B30) })
-                add(Quick("Histórico", onHistory) { GradientTile(Icons.Rounded.History, 0xFFB45309, 0xFFF59E0B) })
-                recent.take(3).forEachIndexed { i, t -> add(Quick(t.title, { onPlay(recent, i) }) { TrackArtwork(t, 56.dp, 0.dp) }) }
-            }
-            Column(Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                quick.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { QuickTile(it, Modifier.weight(1f)) }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
-        item { VideoBanner(onVideos) }
-        item {
-            androidx.compose.material3.Text(
-                "📻  Rádio e vinil", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp)).background(Sp.Card).clickable(onClick = onRadio).padding(20.dp),
-            )
-        }
-        item { topSection() }
-        if (smart.isNotEmpty()) {
-            item { SectionTitle("Playlists inteligentes") }
-            item { SmartRow(smart, onOpenSmart) }
-        }
-        if (recent.isNotEmpty()) {
-            item { SectionTitle("Tocadas recentemente") }
-            item { CoverRow(recent, onPlay) }
-        }
-        if (mix.isNotEmpty()) {
-            item { SectionTitle("Para você") }
-            item { CoverRow(mix, onPlay) }
-        }
-    }
-    }
-}
-
-@Composable
-private fun VideoBanner(onClick: () -> Unit) {
-    Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().height(84.dp).clip(RoundedCornerShape(20.dp))
-            .background(Brush.horizontalGradient(listOf(Sp.Green.copy(alpha = 0.85f), Color(0xFF6D28D9))))
-            .clickable(onClick = onClick).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text("Área de Vídeos", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
-            Text("Todo tipo de vídeo, sem sair do app", color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-        }
-        Box(Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.PlayArrow, "Abrir vídeos", tint = Color.White, modifier = Modifier.size(28.dp))
-        }
-    }
-}
-
-@Composable
-private fun GradientTile(icon: ImageVector, c1: Long, c2: Long) {
-    Box(
-        Modifier.size(58.dp).background(Brush.linearGradient(listOf(Color(c1), Color(c2)))),
-        contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
-}
-
-@Composable
-private fun QuickTile(q: Quick, modifier: Modifier) {
-    Row(
-        modifier.height(58.dp).clip(RoundedCornerShape(14.dp)).background(Sp.Chip.copy(alpha = 0.85f)).border(1.dp, Sp.Line, RoundedCornerShape(14.dp)).clickable(onClick = q.onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        q.leading()
-        Text(
-            q.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp),
-        )
-    }
-}
-
-@Composable
-private fun SectionTitle(text: String) {
-    Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(5.dp).height(24.dp).clip(RoundedCornerShape(50)).background(Brush.verticalGradient(listOf(Sp.Green, Sp.Green.copy(alpha = 0.3f)))))
-        Spacer(Modifier.width(10.dp))
-        Text(text, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-    }
-}
-
-@Composable
-private fun CoverRow(list: List<Track>, onPlay: (List<Track>, Int) -> Unit) {
-    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        itemsIndexed(list, key = { _, t -> t.id }) { i, t ->
-            Column(Modifier.width(148.dp).clickable { onPlay(list, i) }) {
-                TrackArtwork(t, 148.dp, 16.dp)
-                Text(t.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
-                Text(t.artist ?: "Artista desconhecido", color = Sp.Dim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
 // ------------------------------------------------------------------ BUSCAR
 
 private val tileColors = listOf(0xFFE13300, 0xFF1E3264, 0xFF8D67AB, 0xFF148A08, 0xFFBA5D07, 0xFFDC148C, 0xFF477D95, 0xFF509BF5)
@@ -235,6 +93,7 @@ fun SearchScreen(
     onFavorite: (Track) -> Unit,
     onMore: (Track) -> Unit,
 ) {
+    var area by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(0) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Text("Buscar", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp))
         Row(
@@ -243,7 +102,7 @@ fun SearchScreen(
         ) {
             Icon(Icons.Rounded.Search, null, tint = Sp.Green, modifier = Modifier.padding(horizontal = 14.dp).size(24.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("O que você quer ouvir?", color = Sp.Dim, fontSize = 16.sp, maxLines = 1)
+                if (query.isEmpty()) Text("Músicas, filmes, animes e jogos", color = Sp.Dim, fontSize = 16.sp, maxLines = 1)
                 BasicTextField(
                     value = query, onValueChange = onQuery, singleLine = true,
                     textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -254,9 +113,17 @@ fun SearchScreen(
                 IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, "Limpar busca", tint = Sp.Dim) }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Músicas", "Filmes e animes", "Jogos").forEachIndexed { i, label ->
+                Text(label, color = if (area == i) Color.Black else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(if (area == i) Color.White else Sp.Chip)
+                        .clickable { area = i }.padding(horizontal = 14.dp, vertical = 7.dp))
+            }
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
+                area == 1 -> com.aurora.music.ui.addons.VideoResults(query.trim())
+                area == 2 -> com.aurora.music.ui.cloud.GameResults(query.trim())
                 query.isBlank() -> LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
                     contentPadding = PaddingValues(16.dp),

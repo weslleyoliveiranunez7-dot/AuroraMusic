@@ -1,5 +1,11 @@
 package com.aurora.music.ui
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -117,22 +123,24 @@ fun MiniPlayer(
 ) {
     val cover by rememberCover(track, 800)
     val accent = cover?.accent ?: CoverLoader.DEFAULT_ACCENT
-    val bg by animateColorAsState(lerp(Color(0xFF282828), accent, 0.4f), tween(400), label = "miniBg")
+    val bg by animateColorAsState(lerp(Color(0xFF1C1C1C), accent, 0.15f), tween(400), label = "miniBg")
     val position by rememberPosition(state, positionProvider, 1_000L)
     val fraction = if (state.durationMs > 0) (position.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
 
-    Box(
-        Modifier.padding(horizontal = 10.dp, vertical = 4.dp).fillMaxWidth().height(60.dp)
-            .clip(RoundedCornerShape(16.dp)).background(bg).clickable(onClick = onOpen),
-    ) {
+    // o panda caminha junto com a barra de progresso
+    Column {
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        Mascote(if (state.isPlaying) Humor.DANCANDO else Humor.DORMINDO, 32.dp, Modifier.offset(x = (maxWidth - 32.dp) * fraction))
+    }
+    Box(Modifier.fillMaxWidth().height(58.dp).background(bg).clickable(onClick = onOpen)) {
         Row(Modifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrackArtwork(track, 44.dp, 10.dp)
+            TrackArtwork(track, 44.dp, 4.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(state.title ?: "Faixa sem título", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(state.artist ?: "Artista desconhecido", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = onFavorite) {
+            IconButton(onClick = onFavorite, modifier = Modifier.pulso(isFavorite)) {
                 Icon(
                     if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     if (isFavorite) "Remover dos favoritos" else "Favoritar",
@@ -140,13 +148,14 @@ fun MiniPlayer(
                 )
             }
             IconButton(onClick = onToggle) {
-                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", tint = Color.White)
+                TrocaIcone(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", Color.White)
             }
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.25f))) {
-            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color.White))
+        Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.2f))) {
+            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color(0xFFE50914)))
         }
     }
+}
 }
 
 // ------------------------------------------------------------------ TOCANDO AGORA
@@ -223,12 +232,11 @@ private fun Content(
         label = "coverScale",
     )
 
-    Column(
-        Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(0f to top, 0.7f to Sp.Bg, 1f to Sp.Bg))
-            .pointerInput(Unit) { detectTapGestures { } } // não deixa toques passarem para trás
-            .statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
-    ) {
+    val tv = Tv.active
+    val play = remember { androidx.compose.ui.focus.FocusRequester() }
+    // na TV o controle já começa no botão de tocar
+    LaunchedEffect(tv) { if (tv) { kotlinx.coroutines.delay(350); runCatching { play.requestFocus() } } }
+    val topo: @Composable () -> Unit = {
         // Topo
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) { Icon(Icons.Rounded.KeyboardArrowDown, "Fechar", tint = Color.White, modifier = Modifier.size(32.dp)) }
@@ -252,8 +260,10 @@ private fun Content(
             }
         }
 
+    }
+    val capa: @Composable (Modifier) -> Unit = { area ->
         // Capa
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(area.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
             Box(
                 Modifier.size(side).graphicsLayer { scaleX = scale; scaleY = scale }
@@ -275,13 +285,15 @@ private fun Content(
             }
         }
 
+    }
+    val controles: @Composable () -> Unit = {
         // Título + curtir
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(state.title ?: "Faixa sem título", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.title ?: "Faixa sem título", color = Color.White, fontSize = if (tv) 34.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(state.artist ?: "Artista desconhecido", color = Sp.Dim, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            IconButton(onClick = onFavorite) {
+            IconButton(onClick = onFavorite, modifier = Modifier.pulso(isFavorite)) {
                 Icon(
                     if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     if (isFavorite) "Remover dos favoritos" else "Favoritar",
@@ -317,19 +329,19 @@ private fun Content(
 
         // Controles
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onShuffle) {
+            IconButton(onClick = onShuffle, modifier = Modifier.tvFocus()) {
                 Icon(Icons.Rounded.Shuffle, "Aleatório", tint = if (state.shuffle) Sp.Green else Color.White)
             }
-            IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp)) {
+            IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp).tvFocus()) {
                 Icon(Icons.Rounded.SkipPrevious, "Faixa anterior", tint = Color.White, modifier = Modifier.size(40.dp))
             }
-            Box(Modifier.size(68.dp).clip(CircleShape).background(Color.White).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
-                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", tint = Color.Black, modifier = Modifier.size(40.dp))
+            Box(Modifier.size(68.dp).focusRequester(play).tvFocus().clip(CircleShape).background(Color.White).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
+                TrocaIcone(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", Color.Black, modifier = Modifier.size(40.dp))
             }
-            IconButton(onClick = onNext, modifier = Modifier.size(56.dp)) {
+            IconButton(onClick = onNext, modifier = Modifier.size(56.dp).tvFocus()) {
                 Icon(Icons.Rounded.SkipNext, "Próxima faixa", tint = Color.White, modifier = Modifier.size(40.dp))
             }
-            IconButton(onClick = onRepeat) {
+            IconButton(onClick = onRepeat, modifier = Modifier.tvFocus()) {
                 Icon(
                     if (state.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                     "Repetir",
@@ -342,6 +354,29 @@ private fun Content(
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Pill("Letras", Icons.Rounded.Subject, onLyrics)
             Pill(if (sleepMinutes != null) "$sleepMinutes min" else "Dormir", Icons.Rounded.Bedtime, onSleep)
+        }
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize()
+            .background(Brush.verticalGradient(0f to top, 0.7f to Sp.Bg, 1f to Sp.Bg))
+            .pointerInput(Unit) { detectTapGestures { } } // não deixa toques passarem para trás
+            .statusBarsPadding().navigationBarsPadding().padding(horizontal = if (tv) 48.dp else 24.dp),
+    ) {
+        val deitado = maxWidth > maxHeight
+        Column(Modifier.fillMaxSize()) {
+            topo()
+            if (deitado) Row(Modifier.weight(1f).fillMaxWidth()) {
+                // horizontal e TV: capa de um lado, controles do outro
+                capa(Modifier.weight(0.8f).fillMaxHeight())
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().padding(start = if (tv) 48.dp else 24.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Center,
+                ) { controles() }
+            } else {
+                capa(Modifier.weight(1f).fillMaxWidth())
+                controles()
+            }
         }
     }
 }

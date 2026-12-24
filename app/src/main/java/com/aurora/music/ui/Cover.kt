@@ -31,7 +31,7 @@ object CoverLoader {
     val DEFAULT_ACCENT = Color(0xFF7C3AED)
 
     // Capas grandes pesam (~4 MB cada); guarda só as últimas.
-    private val cache = LruCache<Long, CoverData>(4)
+    private val cache = LruCache<Long, CoverData>(com.aurora.music.Leve.cache(4))
 
     fun get(id: Long): CoverData? = cache.get(id)
 
@@ -102,5 +102,8 @@ internal fun decodeSampled(path: String, px: Int): Bitmap? = runCatching {
     BitmapFactory.decodeFile(path, bounds)
     var sample = 1
     while (bounds.outWidth > 0 && bounds.outWidth / (sample * 2) >= px) sample *= 2
-    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
+    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply {
+        inSampleSize = sample
+        if (com.aurora.music.Leve.on) inPreferredConfig = Bitmap.Config.RGB_565
+    })
 }.getOrNull()

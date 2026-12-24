@@ -1,5 +1,6 @@
 package com.aurora.music.ui.videos
 
+import com.aurora.music.ui.tvFocus
 import android.util.LruCache
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -77,7 +78,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val thumbs = LruCache<String, ImageBitmap>(70)
+private val thumbs = LruCache<String, ImageBitmap>(com.aurora.music.Leve.cache(70))
 
 private class Cat(val label: String, val query: String)
 
@@ -128,8 +129,7 @@ fun VideosScreen(
         if (r == null) failed = true else { cache[activeQuery] = r; items = r }
     }
 
-    fun play(i: Int) {
-        val list = items
+    fun play(i: Int, list: List<OnlineTrack> = items) {
         if (i !in list.indices) return
         scope.launch {
             val tracks = withContext(Dispatchers.IO) {
@@ -151,8 +151,7 @@ fun VideosScreen(
         activeQuery = q
     }
 
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(300.dp).background(Brush.verticalGradient(listOf(Sp.Green.copy(alpha = 0.28f), Color.Transparent))))
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp)) {
                 Text("Vídeos", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
@@ -203,6 +202,23 @@ fun VideosScreen(
                             color = Sp.Dim, fontSize = 14.sp, modifier = Modifier.padding(24.dp),
                         )
                     }
+                } else if (cat == 0) {
+                    // início estilo Netflix: destaque e uma fileira por tema
+                    item { HeroCard(items[0], currentMediaId == items[0].trackId.toString()) { play(0) } }
+                    item { Fileira("Em alta", items.drop(1), currentMediaId) { play(1 + it) } }
+                    items(cats.size - 1) { n ->
+                        val c = cats[n + 1]
+                        val lista by produceState(cache[c.query], c.query) {
+                            if (value == null) {
+                                val r = withContext(Dispatchers.IO) { YouTube.searchVideos(c.query) }
+                                if (r != null) cache[c.query] = r
+                                value = r ?: emptyList()
+                            }
+                        }
+                        val l = lista
+                        if (l == null) Skeleton(Modifier.padding(horizontal = 16.dp).fillMaxWidth().height(120.dp).clip(RoundedCornerShape(6.dp)))
+                        else if (l.isNotEmpty()) Fileira(c.label, l, currentMediaId) { play(it, l) }
+                    }
                 } else {
                     item { HeroCard(items[0], currentMediaId == items[0].trackId.toString()) { play(0) } }
                     itemsIndexed(rest) { r, pair ->
@@ -215,6 +231,16 @@ fun VideosScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Fileira(titulo: String, lista: List<OnlineTrack>, atual: String?, onClick: (Int) -> Unit) {
+    Column {
+        Text(titulo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 16.dp, bottom = 8.dp))
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(lista) { i, t -> VideoCard(t, atual == t.trackId.toString(), Modifier.width(200.dp).tvFocus(8)) { onClick(i) } }
         }
     }
 }
@@ -244,24 +270,25 @@ private fun Skeleton(modifier: Modifier) {
 @Composable
 private fun HeroCard(t: OnlineTrack, playing: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.padding(horizontal = 16.dp).fillMaxWidth().aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(22.dp)).background(Sp.Card).clickable(onClick = onClick),
+        Modifier.padding(horizontal = 16.dp).fillMaxWidth()
+            .aspectRatio(if (androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }) 21f / 9f else 1f)
+            .tvFocus(8).clip(RoundedCornerShape(10.dp)).background(Sp.Card).clickable(onClick = onClick),
     ) {
         Thumb(t.id, Modifier.fillMaxSize(), 900)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f)), startY = 140f)))
-        Box(
-            Modifier.align(Alignment.Center).size(60.dp).clip(CircleShape).background(Sp.Green.copy(alpha = 0.94f)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.PlayArrow, "Assistir", tint = Color.Black, modifier = Modifier.size(36.dp)) }
-        Text(
-            if (playing) "TOCANDO" else "DESTAQUE", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Black,
-            modifier = Modifier.align(Alignment.TopStart).padding(14.dp).clip(RoundedCornerShape(50)).background(Sp.Green).padding(horizontal = 10.dp, vertical = 4.dp),
+        if (playing) Text(
+            "TOCANDO", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Black,
+            modifier = Modifier.align(Alignment.TopStart).padding(14.dp).background(Color(0xFFE50914), RoundedCornerShape(3.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
         )
         Column(Modifier.align(Alignment.BottomStart).padding(horizontal = 16.dp, vertical = 14.dp)) {
             Text(t.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(t.artist.ifBlank { null }, mmss(t.seconds)).joinToString(" · "),
                 color = Color.White.copy(alpha = 0.75f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                "▶  Assistir", color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(top = 10.dp).background(Color.White, RoundedCornerShape(4.dp)).padding(horizontal = 18.dp, vertical = 10.dp),
             )
         }
     }

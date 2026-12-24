@@ -1,5 +1,6 @@
 package com.aurora.music.ui.addons
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.app.DownloadManager
 import android.content.Context
 import android.content.SharedPreferences
@@ -46,7 +47,7 @@ object Profiles {
         private set
 
     private val bases = listOf("addons", "library", "extras_keys", "sync_accounts", "servers", "downloads")
-    val backupBases = listOf("addons", "library", "extras_keys", "sync_accounts", "servers") // downloads são do aparelho
+    val backupBases = listOf("addons", "library", "extras_keys", "sync_accounts", "servers", "desejos") // downloads são do aparelho
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -92,10 +93,16 @@ object Profiles {
         switchTo(context, id)
     }
 
+    fun rename(id: String, label: String) {
+        list = list.map { if (it.id == id) it.copy(name = label.trim().ifEmpty { it.name }) else it }
+        save()
+    }
+
     fun delete(context: Context, id: String) {
         if (id == "main") return
         if (current == id) switchTo(context, "main")
         Downloads.purge(context, id)
+        context.applicationContext.deleteDatabase(com.aurora.music.data.AppDatabase.fileName(id))
         list = list.filter { it.id != id }
         save()
         bases.forEach { context.applicationContext.deleteSharedPreferences(name(it, id)) }
@@ -215,9 +222,13 @@ private fun DownloadRow(item: DownloadItem) {
         st.total > 0 -> "Baixando ${st.done * 100 / st.total}%"
         else -> "Baixando…"
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    val dobra = remember(item.dmId) { androidx.compose.animation.core.Animatable(0f) }
+    val escopo = androidx.compose.runtime.rememberCoroutineScope()
+    Column(Modifier.graphicsLayer { rotationX = -90f * dobra.value; alpha = 1f - dobra.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f) }
+        .fillMaxWidth().padding(vertical = 8.dp)) {
         Text(item.title, color = Color.White)
-        Text(text, color = Sp.Dim, fontSize = 12.sp)
+        if (st != null && st.status == DownloadManager.STATUS_SUCCESSFUL) Row { com.aurora.music.ui.CheckDesenhado(); Text(" $text", color = Sp.Dim, fontSize = 12.sp) }
+        else com.aurora.music.ui.Rolando(text, Sp.Dim, 12.sp)
         if (st != null && st.status != DownloadManager.STATUS_SUCCESSFUL && st.status != DownloadManager.STATUS_FAILED && st.total > 0) {
             LinearProgressIndicator(progress = { st.done.toFloat() / st.total }, modifier = Modifier.fillMaxWidth(), color = Sp.Green)
         }
@@ -227,7 +238,7 @@ private fun DownloadRow(item: DownloadItem) {
                     Playing.request = PlayRequest(item.meta, item.videoId, item.title, Stream("Baixado", st.uri), emptyList())
                 }) { Text("Assistir") }
             }
-            TextButton(onClick = { Downloads.remove(context, item) }) { Text("Apagar") }
+            com.aurora.music.ui.SegurarApagar { escopo.launch { dobra.animateTo(1f, androidx.compose.animation.core.tween(450)); Downloads.remove(context, item) } }
         }
     }
 }
@@ -321,7 +332,7 @@ fun ProfileSettings() {
     OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nome do novo perfil") })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { Profiles.create(context, label); label = ""; afterSwitch() }, enabled = label.isNotBlank()) { Text("Criar perfil") }
-        if (Profiles.current != "main") Button(onClick = { Profiles.delete(context, Profiles.current) }) { Text("Apagar este perfil") }
+        if (Profiles.current != "main") com.aurora.music.ui.Deslizar("Deslize para apagar este perfil") { Profiles.delete(context, Profiles.current) }
     }
 }
 

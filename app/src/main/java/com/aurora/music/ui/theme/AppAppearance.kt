@@ -15,10 +15,11 @@ object AppAppearance {
         "Laranja" to Color(0xFFFF8A00),
         "Amarelo" to Color(0xFFFFD60A),
         "Limão" to Color(0xFFD7FF3F),
+        "Vermelho" to Color(0xFFE50914),
     )
 
     private var prefs: SharedPreferences? = null
-    private val accentState = mutableStateOf(0)
+    private val accentState = mutableStateOf(accents.lastIndex)
     private val amoledState = mutableStateOf(false)
 
     val accentIdx: Int get() = accentState.value
@@ -28,7 +29,7 @@ object AppAppearance {
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences("appearance", Context.MODE_PRIVATE)
         prefs = p
-        accentState.value = p.getInt("accent", 0).coerceIn(0, accents.lastIndex)
+        accentState.value = p.getInt("accent", accents.lastIndex).coerceIn(0, accents.lastIndex)
         amoledState.value = p.getBoolean("amoled", false)
     }
 

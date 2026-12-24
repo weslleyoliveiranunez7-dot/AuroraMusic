@@ -164,7 +164,8 @@ fun TrackArtwork(track: Track?, size: Dp, corner: Dp = 4.dp) {
     ) {
         val img = bmp
         if (img != null) {
-            Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(img, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         } else {
             Icon(Icons.Rounded.MusicNote, null, tint = Sp.Dim, modifier = Modifier.size(size / 2))
         }
@@ -172,7 +173,7 @@ fun TrackArtwork(track: Track?, size: Dp, corner: Dp = 4.dp) {
 }
 
 private object ArtworkCache {
-    private val cache = LruCache<String, ImageBitmap>(160)
+    private val cache = LruCache<String, ImageBitmap>(com.aurora.music.Leve.cache(160))
 
     fun get(id: Long, px: Int): ImageBitmap? = cache.get("$id:$px")
 

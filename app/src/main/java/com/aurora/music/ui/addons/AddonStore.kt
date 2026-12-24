@@ -3,6 +3,7 @@ package com.aurora.music.ui.addons
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.Uri
+import android.util.LruCache
 import com.aurora.music.ui.Tv
 import androidx.compose.runtime.*
 import kotlinx.coroutines.Dispatchers
@@ -17,14 +18,15 @@ import java.net.URL
 
 // Cliente do protocolo de addons do Stremio, o mesmo que o Nuvio usa.
 data class Meta(val id: String, val type: String, val name: String, val poster: String)
-data class Ep(val id: String, val season: Int, val number: Int, val title: String)
+data class Ep(val id: String, val season: Int, val number: Int, val title: String, val thumb: String = "", val overview: String = "", val released: String = "")
 data class Info(
     val description: String, val year: String, val episodes: List<Ep>,
     val background: String = "", val rating: String = "", val genres: String = "",
+    val trailers: List<String> = emptyList(), // ids do YouTube
 )
 data class Stream(val label: String, val url: String, val headers: Map<String, String> = emptyMap())
 data class Sub(val url: String, val lang: String)
-class Catalog(val type: String, val id: String, val name: String, val search: Boolean, val needsExtra: Boolean)
+class Catalog(val type: String, val id: String, val name: String, val search: Boolean, val needsExtra: Boolean, val genres: List<String> = emptyList())
 class Addon(val url: String, val name: String, val manifest: JSONObject) {
     val base get() = url.removeSuffix("/manifest.json")
 
@@ -33,6 +35,7 @@ class Addon(val url: String, val name: String, val manifest: JSONObject) {
         Catalog(
             c.optString("type"), c.optString("id"), c.optString("name", c.optString("id")),
             extra.any { it.optString("name") == "search" }, extra.any { it.optBoolean("isRequired") },
+            extra.firstOrNull { it.optString("name") == "genre" }?.optJSONArray("options").strings(),
         )
     }
 
@@ -57,6 +60,14 @@ private fun JSONArray?.strings() = if (this == null) emptyList() else (0 until l
 object AddonStore {
     private const val CINEMETA = "https://v3-cinemeta.strem.io/manifest.json"
     private var prefs: SharedPreferences? = null
+
+    // respostas dos addons guardadas por 10 min: voltar a uma tela não baixa tudo de novo
+    private const val VALIDADE = 10 * 60 * 1000L
+    private val catalogos = LruCache<String, Pair<Long, List<Meta>>>(60)
+    private val infos = LruCache<String, Pair<Long, Info>>(60)
+    private fun <T> LruCache<String, Pair<Long, T>>.valido(k: String): T? =
+        get(k)?.takeIf { System.currentTimeMillis() - it.first < VALIDADE }?.second
+    private fun limparMemoria() { catalogos.evictAll(); infos.evictAll() }
     var addons by mutableStateOf<List<Addon>>(emptyList())
         private set
     var quality by mutableStateOf("1080p")
@@ -65,7 +76,7 @@ object AddonStore {
         private set
 
     /** Troca de perfil: lê tudo de novo do arquivo do perfil atual. */
-    fun reload(context: Context) { prefs = null; init(context) }
+    fun reload(context: Context) { prefs = null; limparMemoria(); init(context) }
 
     fun init(context: Context) {
         if (prefs != null) return
@@ -91,6 +102,7 @@ object AddonStore {
 
     private fun save(list: List<Addon>) {
         addons = list
+        limparMemoria()
         val json = JSONArray(list.map { JSONObject().put("url", it.url).put("name", it.name).put("manifest", it.manifest) })
         prefs?.edit()?.putString("list", json.toString())?.apply()
     }
@@ -179,25 +191,40 @@ object AddonStore {
         save(addons.filter { it.url != url } + addon)
     }
 
-    suspend fun catalog(a: Addon, c: Catalog, query: String = ""): List<Meta> {
-        val extra = if (query.isEmpty()) "" else "/search=${Uri.encode(query)}"
-        return runCatching {
-            get("${a.base}/catalog/${c.type}/${Uri.encode(c.id)}$extra.json").optJSONArray("metas").objects().map {
-                Meta(it.optString("id"), it.optString("type", c.type), it.optString("name"), it.optString("poster"))
-            }
-        }.getOrDefault(emptyList())
+    private fun endereco(a: Addon, c: Catalog, query: String, genre: String): String {
+        val extra = if (query.isNotEmpty()) "/search=${Uri.encode(query)}" else if (genre.isNotEmpty()) "/genre=${Uri.encode(genre)}" else ""
+        return "${a.base}/catalog/${c.type}/${Uri.encode(c.id)}$extra.json"
     }
 
-    suspend fun info(m: Meta): Info? {
+    fun emCache(a: Addon, c: Catalog, query: String = "", genre: String = ""): List<Meta>? = catalogos.valido(endereco(a, c, query, genre))
+
+    suspend fun catalog(a: Addon, c: Catalog, query: String = "", genre: String = ""): List<Meta> {
+        val url = endereco(a, c, query, genre)
+        catalogos.valido(url)?.let { return it }
+        return runCatching {
+            get(url).optJSONArray("metas").objects().map {
+                Meta(it.optString("id"), it.optString("type", c.type), it.optString("name"), it.optString("poster"))
+            }
+        }.getOrDefault(emptyList()).also { if (it.isNotEmpty()) catalogos.put(url, System.currentTimeMillis() to it) }
+    }
+
+    /** [fresco] ignora a memória (usado na conferência de episódios). */
+    suspend fun info(m: Meta, fresco: Boolean = false): Info? {
+        val chave = "${m.type}/${m.id}"
+        if (!fresco) infos.valido(chave)?.let { return it }
         for (a in addons.filter { it.handles("meta", m.type, m.id) }) {
             val j = runCatching { get("${a.base}/meta/${m.type}/${Uri.encode(m.id)}.json").optJSONObject("meta") }.getOrNull() ?: continue
             val eps = j.optJSONArray("videos").objects().map {
-                Ep(it.optString("id"), it.optInt("season"), it.optInt("episode", it.optInt("number")), it.optString("title", it.optString("name")))
+                Ep(it.optString("id"), it.optInt("season"), it.optInt("episode", it.optInt("number")), it.optString("title", it.optString("name")),
+                    it.optString("thumbnail"), it.optString("overview", it.optString("description")),
+                    it.optString("released", it.optString("firstAired")))
             }.sortedWith(compareBy({ it.season }, { it.number }))
             return Info(
                 j.optString("description"), j.optString("releaseInfo"), eps,
                 j.optString("background"), j.optString("imdbRating"), j.optJSONArray("genres").strings().joinToString(" · "),
-            )
+                (j.optJSONArray("trailerStreams").objects().map { it.optString("ytId") } + j.optJSONArray("trailers").objects().map { it.optString("source") })
+                    .filter { it.matches(Regex("[A-Za-z0-9_-]{11}")) }.distinct(),
+            ).also { infos.put(chave, System.currentTimeMillis() to it) }
         }
         return null
     }
@@ -218,6 +245,6 @@ object AddonStore {
                         }
                 }.getOrDefault(emptyList())
             }
-        }.awaitAll().flatten().sortedByDescending { it.label.contains(quality, ignoreCase = true) }
+        }.awaitAll().flatten().sortedByDescending { it.label.contains(if (com.aurora.music.Economia.on) "480p" else quality, ignoreCase = true) }
     }
 }

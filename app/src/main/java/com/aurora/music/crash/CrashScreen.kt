@@ -1,5 +1,8 @@
 package com.aurora.music.crash
 
+import com.aurora.music.ui.MascoteAviso
+import com.aurora.music.ui.Mascote
+import com.aurora.music.ui.Humor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +38,7 @@ fun CrashScreen(report: String, onCopy: () -> Unit, onContinue: () -> Unit) {
             .navigationBarsPadding()
             .padding(16.dp),
     ) {
+        Mascote(Humor.CHORANDO, 88.dp)
         Text("O app fechou inesperadamente", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.size(6.dp))
         Text("Toque em \"Copiar erro\" e cole na conversa com o Claude.", color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)

@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -14,9 +15,9 @@ import com.aurora.music.R
 
 /** Paleta estilo Spotify: fundo quase preto, cartões cinza escuro, verde como única cor de destaque. */
 object Sp {
-    val Bg: Color get() = if (AppAppearance.amoled) Color.Black else Color(0xFF0D0D12)
-    val Card: Color get() = if (AppAppearance.amoled) Color(0xFF0B0B0F) else Color(0xFF17171E)
-    val Chip: Color get() = if (AppAppearance.amoled) Color(0xFF18181F) else Color(0xFF24242E)
+    val Bg: Color get() = if (AppAppearance.amoled) Color.Black else Color(0xFF050505)
+    val Card: Color get() = if (AppAppearance.amoled) Color(0xFF0B0B0F) else Color(0xFF181818)
+    val Chip: Color get() = if (AppAppearance.amoled) Color(0xFF18181F) else Color(0xFF2A2A2A)
     /** Cor de destaque do app (personalizável em Ajustes). */
     val Green: Color get() = AppAppearance.accent
     val Dim = Color(0xFFB3B3C0)
@@ -55,7 +56,7 @@ private fun Typography.withFont(f: FontFamily) = copy(
 
 private fun auroraColors() = darkColorScheme(
     primary = Sp.Green,
-    onPrimary = Color.Black,
+    onPrimary = if (Sp.Green == Color(0xFFE50914)) Color.White else Color.Black,
     background = Sp.Bg,
     surface = Sp.Card,
     surfaceContainer = Sp.Card,
@@ -66,7 +67,24 @@ private fun auroraColors() = darkColorScheme(
 
 @Composable
 fun AuroraTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = auroraColors(), typography = Typography().withFont(Gotham)) {
-        ProvideTextStyle(TextStyle(fontFamily = Gotham)) { content() }
+    // cantos pequenos em menus, janelas e campos
+    val cantos = androidx.compose.material3.Shapes(
+        extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+        small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
+        medium = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        large = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+        extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    )
+    MaterialTheme(colorScheme = auroraColors(), shapes = cantos, typography = Typography().withFont(Gotham)) {
+        ProvideTextStyle(TextStyle(fontFamily = Gotham)) {
+            androidx.compose.foundation.layout.Box {
+                content()
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.remember { com.aurora.music.ui.Movimento.init(ctx) }
+                com.aurora.music.ui.TemaEscorre()
+                com.aurora.music.ui.PilhaAvisos()
+                com.aurora.music.ui.Intro()
+            }
+        }
     }
 }

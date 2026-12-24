@@ -322,7 +322,7 @@ private fun LyricsContent(
         var text by remember { mutableStateOf(store.raw(track.id) ?: "") }
         AlertDialog(
             onDismissRequest = { editing = false },
-            title = { Text("Letra (LRC ou texto)") },
+            title = { com.aurora.music.ui.Escurecer(); Text("Letra (LRC ou texto)") },
             text = {
                 OutlinedTextField(
                     value = text,

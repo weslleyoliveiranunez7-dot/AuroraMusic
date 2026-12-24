@@ -306,7 +306,8 @@ object YouTube {
             }
         }
         val audio = bestA?.optString("url") ?: return null
-        val ok = videos.filter { it.optInt("height") <= MAX_HEIGHT }.maxByOrNull { it.optInt("height") * 10_000_000L + it.optInt("bitrate") }
+        val max = if (com.aurora.music.Economia.on) 360 else if (com.aurora.music.Leve.on) 480 else MAX_HEIGHT
+        val ok = videos.filter { it.optInt("height") <= max }.maxByOrNull { it.optInt("height") * 10_000_000L + it.optInt("bitrate") }
             ?: videos.minByOrNull { it.optInt("height") }
         val video = ok?.optString("url")
         if (!linkWorks(audio)) return null

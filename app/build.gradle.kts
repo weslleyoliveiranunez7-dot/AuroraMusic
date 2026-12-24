@@ -15,8 +15,12 @@ android {
         applicationId = "com.aurora.music"
         minSdk = 24
         targetSdk = 36
-        versionCode = 22
-        versionName = "0.22.0"
+        // o GitHub Actions manda um número maior a cada build
+        val code = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 22
+        versionCode = code
+        versionName = "0.$code.0"
+        buildConfigField("String", "REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"")
+        buildConfigField("boolean", "SIGNED", (System.getenv("KEYSTORE_FILE") != null).toString())
     }
 
     // duas versões do mesmo app: celular e TV box (a TV já abre no modo TV e tem outro id, então convivem)
@@ -34,10 +38,20 @@ android {
         }
     }
 
+    val keystore = System.getenv("KEYSTORE_FILE")
+    if (keystore != null) signingConfigs {
+        create("fixa") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("KEYSTORE_PASSWORD")
+            keyAlias = "panda"
+            keyPassword = System.getenv("KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // assinada com a chave de debug: instala direto (sideload), sem precisar de keystore
-            signingConfig = signingConfigs.getByName("debug")
+            // chave fixa quando o GitHub tem o segredo; senão, a de debug (sem atualização pelo app)
+            signingConfig = signingConfigs.getByName(if (keystore != null) "fixa" else "debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -84,7 +98,11 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.haze)
+    implementation("com.google.android.gms:play-services-cast-framework:22.0.0")
+    implementation("androidx.mediarouter:mediarouter:1.7.0")
 
+
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
 }

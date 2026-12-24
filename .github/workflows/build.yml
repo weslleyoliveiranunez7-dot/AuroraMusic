@@ -21,6 +21,12 @@ jobs:
         with:
           gradle-version: 8.14
 
+      - name: Baixar o Ruffle (jogos Flash)
+        run: |
+          npm pack @ruffle-rs/ruffle@0.1.0-nightly.2025.2.12
+          mkdir -p app/src/main/assets/ruffle
+          tar -xzf ruffle-rs-ruffle-*.tgz -C app/src/main/assets/ruffle --strip-components=1
+
       - name: Build debug APK
         run: |
           set -o pipefail

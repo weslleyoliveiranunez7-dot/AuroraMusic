@@ -74,7 +74,7 @@ fun EmptyLibrary(lib: LibraryState, onPick: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         if (lib.scanning) {
-            CircularProgressIndicator(color = Sp.Green)
+            MascoteAviso(Humor.CARREGANDO, "Carregando…")
             Spacer(Modifier.height(20.dp))
             Text("Lendo músicas…", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             if (lib.total > 0) Text("${lib.done} de ${lib.total}", color = Sp.Dim, fontSize = 14.sp)

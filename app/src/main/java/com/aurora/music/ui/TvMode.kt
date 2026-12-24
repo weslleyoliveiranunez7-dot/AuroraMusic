@@ -1,5 +1,6 @@
 package com.aurora.music.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
@@ -113,4 +114,14 @@ fun TvRail(items: List<Pair<String, ImageVector>>, selected: Int, onSelect: (Int
             }
         }
     }
+}
+
+/** Item em foco (controle remoto) cresce e ganha borda branca. Vai antes do clickable. */
+@Composable
+fun Modifier.tvFocus(radius: Int = 50): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val zoom by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, label = "foco")
+    return this.graphicsLayer { scaleX = zoom; scaleY = zoom }
+        .onFocusChanged { focused = it.isFocused }
+        .border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(radius))
 }

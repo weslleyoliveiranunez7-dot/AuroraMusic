@@ -36,7 +36,7 @@ fun NewPlaylistDialog(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nova playlist") },
+        title = { com.aurora.music.ui.Escurecer(); Text("Nova playlist") },
         text = {
             OutlinedTextField(
                 value = name,
@@ -61,7 +61,7 @@ fun SleepTimerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Temporizador de sono") },
+        title = { com.aurora.music.ui.Escurecer(); Text("Temporizador de sono") },
         text = {
             Column {
                 listOf(15, 30, 45, 60).forEach { minutes ->
@@ -91,7 +91,7 @@ fun AddToPlaylistDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Adicionar à playlist") },
+        title = { com.aurora.music.ui.Escurecer(); Text("Adicionar à playlist") },
         text = {
             Column {
                 Text(track.title, maxLines = 1)
@@ -128,7 +128,7 @@ fun ConfirmDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { com.aurora.music.ui.Escurecer(); Text(title) },
         text = { Text(message) },
         confirmButton = { TextButton(onClick = onConfirm) { Text(confirmLabel) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },

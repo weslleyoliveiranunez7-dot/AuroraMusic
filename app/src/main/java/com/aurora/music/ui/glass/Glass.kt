@@ -63,7 +63,7 @@ fun GlassSurface(
     Box(
         modifier = modifier
             .clip(shape)
-            .hazeEffect(state = hazeState, style = style)
+            .then(if (com.aurora.music.Leve.on) Modifier.background(Color(0xFF15151F)) else Modifier.hazeEffect(state = hazeState, style = style))
             .background(
                 Brush.verticalGradient(
                     listOf(

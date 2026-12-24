@@ -36,7 +36,12 @@ class MainActivity : ComponentActivity() {
 
     private val controller by lazy { PlaybackController(this) }
     private val library by lazy { (application as AuroraApplication).library }
-    private val musicRepository by lazy { MusicRepository(this) }
+    private val repositories = HashMap<String, MusicRepository>()
+    private val musicRepository: MusicRepository
+        get() {
+            com.aurora.music.ui.addons.Profiles.init(this)
+            return repositories.getOrPut(com.aurora.music.ui.addons.Profiles.current) { MusicRepository(this) }
+        }
 
     // Tela de descanso: celular deitado (sensor só roda com o app na tela).
     private var isStarted by mutableStateOf(false)
@@ -47,6 +52,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         library.load()
+        if (savedInstanceState == null) com.aurora.music.ui.Novidade.doIntent(intent)
         setContent {
             AuroraTheme {
                 var crashReport by remember { mutableStateOf(CrashLogger.read(this@MainActivity)) }
@@ -65,7 +71,7 @@ class MainActivity : ComponentActivity() {
                         },
                     )
                 } else {
-                    MainContent()
+                    com.aurora.music.ui.ProfileGate { MainContent() }
                 }
             }
         }
@@ -136,15 +142,41 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // tocou no aviso de episódio novo com o app já aberto
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        com.aurora.music.ui.Novidade.doIntent(intent)
+    }
+
+    // apertou Home com um vídeo aberto: vai para a janelinha
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (com.aurora.music.ui.Janelinha.podeEntrar) com.aurora.music.ui.Janelinha.entrar(this)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        com.aurora.music.ui.Janelinha.ativa = isInPictureInPictureMode
+    }
+
+    // números e CH+/CH- do controle remoto vão para o player de canais
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_DOWN && com.aurora.music.ui.TvKeys.handler?.invoke(event.keyCode) == true) return true
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onStart() {
         super.onStart()
         controller.connect()
+        com.aurora.music.ui.Janelinha.naTela = true
         library.refreshIfStale()
         isStarted = true
     }
 
     override fun onStop() {
         isStarted = false
+        com.aurora.music.ui.Janelinha.naTela = false
+        com.aurora.music.ui.Janelinha.pausar?.invoke() // fechou a janelinha ou saiu: não toca escondido
         controller.release()
         super.onStop()
     }

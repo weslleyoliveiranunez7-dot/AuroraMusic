@@ -47,7 +47,7 @@ fun AmbientSettingsDialog(visible: Boolean, onDismiss: () -> Unit, onPreview: ()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tela de descanso") },
+        title = { com.aurora.music.ui.Escurecer(); Text("Tela de descanso") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 SwitchRow("Ativar ao deitar o celular", AmbientSettings.enabled) { AmbientSettings.setEnabled(it) }

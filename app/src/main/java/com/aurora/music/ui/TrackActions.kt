@@ -55,7 +55,7 @@ fun TrackActionsDialog(
     var info by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 18.sp) },
+        title = { com.aurora.music.ui.Escurecer(); Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 18.sp) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ActionRow(Icons.Rounded.SkipNext, "Tocar a seguir") { onPlayNext(); onDismiss() }
@@ -74,7 +74,7 @@ fun TrackActionsDialog(
     if (info) {
         AlertDialog(
             onDismissRequest = { info = false },
-            title = { Text("Informações") },
+            title = { com.aurora.music.ui.Escurecer(); Text("Informações") },
             text = {
                 Column {
                     InfoLine("Título", track.title)
@@ -136,7 +136,7 @@ fun StatsDialog(plays: List<PlayRow>, trackById: Map<Long, Track>, onDismiss: ()
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Suas estatísticas") },
+        title = { com.aurora.music.ui.Escurecer(); Text("Suas estatísticas") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (s.total == 0) {

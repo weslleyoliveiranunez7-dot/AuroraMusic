@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body,#c,ruffle-player{margin:0;width:100%;height:100%;background:#000;color:#fff;font:16px sans-serif}</style></head>
+<body><div id="c"></div>
+<script>window.RufflePlayer={config:{autoplay:"on",unmuteOverlay:"hidden",letterbox:"on",publicPath:"/ruffle/"}}</script>
+<script src="/ruffle/ruffle.js"></script>
+<script>
+const c=document.getElementById('c');
+try{const p=window.RufflePlayer.newest().createPlayer();c.append(p);p.focus();p.load('/game.swf')}
+catch(e){c.textContent='O Ruffle não foi incluído neste APK. Gere o APK pelo GitHub.'}
+</script></body></html>

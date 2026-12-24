@@ -1,0 +1,42 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Festa Panda</title>
+<style>*{box-sizing:border-box}body{font:17px system-ui;color:#fff;margin:0;padding:20px;min-height:100vh;background:linear-gradient(160deg,#2b1055,#0b0b14) fixed}
+h2{margin:0 0 4px}h3{font-size:28px;text-align:center;background:#ffffff18;padding:24px;border-radius:20px}
+input,button{font:inherit;width:100%;padding:16px;margin:5px 0;border:0;border-radius:16px}input{background:#fff;color:#111}
+button{background:#ffffff1c;color:#fff;font-weight:600}button:active{transform:scale(.97)}button:disabled{opacity:.5}
+.c0{background:#d7263d}.c1{background:#1b6ca8}.c2{background:#b7791f}.c3{background:#2e8b57}
+small{color:#bbb;display:block;text-align:center}#eu{color:#7cf5b0}</style>
+<h2>🐼 Festa Panda</h2><div id="eu"></div><p id="aviso">Conectando…</p><div id="tela"></div>
+<script>
+const k=new URLSearchParams(location.search).get('k'),$=i=>document.getElementById(i);
+let id;try{id=localStorage.pid}catch(e){}
+if(!id){id=Math.random().toString(36).slice(2,12);try{localStorage.pid=id}catch(e){}}
+let visto='';
+const api=(a={})=>fetch('/s?'+new URLSearchParams({k,id,...a})).then(r=>r.json()).then(mostrar).catch(()=>$('aviso').textContent='Sem conexão com a TV');
+function el(tag,texto,clique){const e=document.createElement(tag);e.textContent=texto||'';e.onclick=clique;$('tela').append(e);return e}
+function mostrar(s){
+  $('aviso').textContent=s.aviso||'Leia o QR code de novo';
+  $('eu').textContent=s.dentro?s.nome+' · '+s.pontos+' pts':'';
+  const chave=[s.modo,s.rodada,s.dentro,s.aberta,s.respondeu,s.tocando,s.pular,s.votouPular].join();
+  const busca=document.querySelector('#tela input')?.value||'';
+  if(!s.modo||chave===visto)return;
+  visto=chave;$('tela').textContent='';
+  if(!s.dentro){const n=el('input');n.placeholder='Seu nome';n.maxLength=16;el('button','Entrar',()=>api({act:'entrar',v:n.value}));return}
+  if(s.modo==='fila'){
+    if(s.tocando){el('small','Tocando: '+s.tocando);
+      el('button','⏭ Pular ('+s.pular+'/'+s.precisa+')',()=>api({act:'pular'})).disabled=s.votouPular}
+    const q=el('input');q.placeholder='Buscar música';q.value=busca;const l=el('div');
+    const buscar=()=>fetch('/l?'+new URLSearchParams({k,q:q.value})).then(r=>r.json()).then(m=>{
+      l.textContent='';m.forEach(x=>{const b=document.createElement('button');b.textContent=x.t+(x.a?' · '+x.a:'');
+      b.onclick=()=>{b.disabled=true;b.textContent='✓ Na fila';api({act:'add',v:x.i})};l.append(b)})});
+    q.oninput=buscar;buscar();return
+  }
+  if(s.categoria)el('small','Tema: '+s.categoria);
+  if(s.segredo)el('h3',s.segredo);
+  if(!s.aberta)return el('small','Aguarde a próxima rodada');
+  if(s.respondeu)return el('small','Resposta enviada ✓');
+  const lista=s.modo==='musica'?s.opcoes.map((t,i)=>[i,t]):s.votos;
+  lista.forEach(([v,t],i)=>el('button',(s.modo==='impostor'?'Votar em ':'')+t,()=>api({act:'responder',v,r:s.rodada})).className=s.modo==='musica'?'c'+i:'');
+}
+api();setInterval(api,1500);
+</script></html>

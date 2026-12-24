@@ -1,5 +1,8 @@
 package com.aurora.music.ui.addons
 
+import com.aurora.music.ui.MascoteAviso
+import com.aurora.music.ui.Mascote
+import com.aurora.music.ui.Humor
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.activity.compose.BackHandler
@@ -272,7 +275,7 @@ fun ServersScreen(onBack: () -> Unit) {
             item {
                 TextButton(onClick = { stack = stack.dropLast(1) }) { Text("‹ Voltar") }
                 Head(top.title)
-                if (shown == null) CircularProgressIndicator(color = Sp.Green)
+                if (shown == null) MascoteAviso(Humor.CARREGANDO, "Carregando…")
                 if (failed) Text("Não consegui abrir. Confira o servidor e a internet.", color = Sp.Dim)
                 else if (shown?.isEmpty() == true) Text("Vazio.", color = Sp.Dim)
             }

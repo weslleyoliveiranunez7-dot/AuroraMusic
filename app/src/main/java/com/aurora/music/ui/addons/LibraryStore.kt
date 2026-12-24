@@ -42,6 +42,11 @@ object LibraryStore {
         prefs?.edit()?.putString("saved", JSONArray(saved.map { json(it) }).toString())?.apply()
     }
 
+    fun esquecer(videoId: String) {
+        watching = watching.filter { it.videoId != videoId }
+        gravar()
+    }
+
     fun position(videoId: String) = watching.firstOrNull { it.videoId == videoId }?.pos ?: 0L
 
     /** Acima de 92% conta como visto e sai da fileira. */
@@ -51,6 +56,10 @@ object LibraryStore {
         val done = p.pos > p.dur * 92 / 100
         if (done) Sync.markWatched(p.meta, p.videoId) // Trakt e Simkl (se conectados)
         watching = if (done) rest else (listOf(p) + rest).take(30)
+        gravar()
+    }
+
+    private fun gravar() {
         val out = watching.map { json(it.meta).put("video", it.videoId).put("title", it.title).put("pos", it.pos).put("dur", it.dur) }
         prefs?.edit()?.putString("watching", JSONArray(out).toString())?.apply()
     }

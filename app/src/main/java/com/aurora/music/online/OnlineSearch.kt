@@ -47,13 +47,16 @@ class OnlineSearch(context: Context, private val scope: CoroutineScope) {
         loading = true
         job = scope.launch {
             val music = OnlineSettings.musicOnly
+            // catálogo de músicas aparece primeiro; a busca de vídeos completa depois
+            val musicas = withContext(Dispatchers.IO) { YouTubeMusic.buscar(q) }
+            if (musicas.isNotEmpty()) { items = musicas; loading = false }
             val first = withContext(Dispatchers.IO) { YouTube.search(q) }
             loading = false
-            if (first == null) {
+            if (first == null && musicas.isEmpty()) {
                 message = "Não consegui buscar agora. Confira a internet e tente de novo."
                 return@launch
             }
-            items = prepare(first, music)
+            items = (musicas + prepare(first.orEmpty(), music)).distinctBy { it.id }
             if (items.isEmpty()) { message = "Nada encontrado."; return@launch }
             if (!OnlineSettings.syncedOnly) return@launch
             checking = true

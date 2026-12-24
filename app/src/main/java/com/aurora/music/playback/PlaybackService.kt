@@ -55,7 +55,7 @@ class PlaybackService : MediaSessionService() {
 
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val db by lazy { AppDatabase.get(this) }
+    private val db get() = AppDatabase.get(this)
 
     private var effects: AudioEffectsEngine? = null
     private var lastLoggedId: Long? = null
@@ -106,6 +106,8 @@ class PlaybackService : MediaSessionService() {
             retryJob?.cancel()
             retryAttempt = 0
             warmCache(mediaItem)
+            // adianta a próxima: link e áudio já ficam prontos para a troca ser imediata
+            if (player.hasNextMediaItem()) warmCache(player.getMediaItemAt(player.nextMediaItemIndex))
             maybeLogHistory()
             savePosition()
             ExtraSettings.clearLoop()
@@ -150,7 +152,7 @@ class PlaybackService : MediaSessionService() {
             // Buffer maior: aguenta quedas curtas de internet sem engasgar.
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(30_000, 90_000, 2_500, 5_000)
+                    .setBufferDurationsMs(30_000, 90_000, 1_200, 3_000)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build(),
             )

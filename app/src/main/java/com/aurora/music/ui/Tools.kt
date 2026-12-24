@@ -68,7 +68,7 @@ fun QueueDialog(onDismiss: () -> Unit) {
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Fila (${q.size})") },
+        title = { com.aurora.music.ui.Escurecer(); Text("Fila (${q.size})") },
         text = {
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -114,7 +114,7 @@ fun PlaybackToolsDialog(onDismiss: () -> Unit) {
     val ctl = PlaybackController.instance
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Ferramentas de reprodução") },
+        title = { com.aurora.music.ui.Escurecer(); Text("Ferramentas de reprodução") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("Velocidade: ${"%.2f".format(ExtraSettings.speed)}x", fontWeight = FontWeight.SemiBold)

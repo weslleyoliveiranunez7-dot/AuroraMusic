@@ -13,9 +13,13 @@ class AuroraApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLogger.install(this)
+        Leve.init(this)
+        Economia.init(this)
+        com.aurora.music.ui.ImageCache.init(this)
         AudioSettings.init(this)
         AmbientSettings.init(this)
         com.aurora.music.ui.theme.AppAppearance.init(this)
         OnlineStore.init(this)
+        com.aurora.music.ui.AvisoEpisodios.schedule(this)
     }
 }
