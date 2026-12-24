@@ -101,6 +101,7 @@ import com.aurora.music.smart.SmartPlaylists
 import com.aurora.music.ui.ambient.AmbientScreen
 import com.aurora.music.ui.ambient.AmbientSettingsDialog
 import com.aurora.music.ui.theme.Sp
+import androidx.compose.material.icons.rounded.Notifications
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -112,7 +113,7 @@ private val tabs = listOf(
     NavTab("Vídeos", Icons.Rounded.VideoLibrary),
     NavTab("Games", Icons.Rounded.SportsEsports),
     NavTab("Música", Icons.Rounded.LibraryMusic),
-    NavTab("Novidades", Icons.Rounded.NewReleases),
+    NavTab("Notificações", Icons.Rounded.Notifications),
 )
 
 private fun groupOf(tab: Int) = when (tab) { 0 -> 0; 4, 5 -> 1; 6 -> 2; 7 -> 4; else -> 3 }
@@ -359,7 +360,7 @@ fun AuroraApp(
                         onPlay = onPlayQueue,
                         onOpenPost = { showPostId = it },
                     ) else when (tab) {
-                        0 -> if (tracks.isEmpty() && !com.aurora.music.BuildConfig.TV_BUILD) EmptyLibrary(lib, onPickFolder) else HomeScreen(
+                        0 -> HomeScreen(
                             tracks = tracks,
                             recent = recent,
                             onPlay = onPlayQueue,
@@ -430,7 +431,7 @@ fun AuroraApp(
                                 if (showIptv) IptvScreen(onPlay = play) else AddonsScreen()
                             }
                         }
-                        7 -> NovidadesScreen { PendingResume.item = com.aurora.music.ui.addons.Progress(it, "", "", 0, 0); showIptv = false; tab = 5 }
+                        7 -> NotificacoesScreen { PendingResume.item = com.aurora.music.ui.addons.Progress(it, "", "", 0, 0); showIptv = false; tab = 5 }
                         else -> CloudGamesScreen(onPlay = { cloudOpen = true })
                     }
                     TemaSazonal(Modifier.statusBarsPadding())

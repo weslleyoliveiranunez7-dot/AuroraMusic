@@ -169,6 +169,7 @@ fun HomeScreen(
             }
             "Desejos" -> if (aba == 0 || aba == 3) item { ListaDesejos() }
             "Músicas" -> if (aba <= 1) {
+        if (aba == 0) item { InicioTudo(recent, tracks, onPlay) }
         item { topSection() }
         if (added.isNotEmpty()) item { Shelf("Adicionadas há pouco", added, com.aurora.music.R.drawable.selo_novo, onPlay) }
         if (smart.isNotEmpty()) item {
@@ -469,4 +470,19 @@ private fun Organizar(ordem: List<String>, onFechar: () -> Unit, onMudar: (List<
         },
         confirmButton = { androidx.compose.material3.TextButton(onClick = onFechar) { Text("Pronto") } },
     )
+}
+
+/** Online e aparelho separados, para a pasta local não dominar o início. */
+@Composable
+private fun InicioTudo(recent: List<Track>, tracks: List<Track>, onPlay: (List<Track>, Int) -> Unit) {
+    val entradas by com.aurora.music.online.OnlineStore.entries.collectAsState()
+    val online = remember(entradas) {
+        entradas.values.filter { it.at > 0 }.sortedByDescending { it.at }.take(15)
+            .map { com.aurora.music.online.OnlineStore.toTrack(it.t) }
+    }
+    val local = remember(recent, tracks) { (recent.filter { it.id >= 0 } + tracks).distinctBy { it.id }.take(15) }
+    Column {
+        if (online.isNotEmpty()) Shelf("Últimas ouvidas online", online, onPlay = onPlay)
+        if (local.isNotEmpty()) Shelf("No aparelho (SnapTube e locais)", local, onPlay = onPlay)
+    }
 }

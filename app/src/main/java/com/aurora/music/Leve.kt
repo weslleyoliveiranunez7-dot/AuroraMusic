@@ -16,7 +16,8 @@ object Leve {
         app = c.applicationContext
         val manager = c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val info = ActivityManager.MemoryInfo().also { manager.getMemoryInfo(it) }
-        weak = manager.isLowRamDevice || info.totalMem <= 2_500_000_000L
+        val tv = c.resources.configuration.uiMode and 15 == 4
+        weak = BuildConfig.TV_BUILD || tv || manager.isLowRamDevice || info.totalMem <= 2_500_000_000L
         mode = c.getSharedPreferences("leve", 0).getString("mode", "auto") ?: "auto"
     }
 

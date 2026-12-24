@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
         }
 
         // TV box: nunca pede pasta, abre direto no modo online
-        if (!BuildConfig.TV_BUILD && !lib.hasFolder && !OnlineSettings.skipFolder) {
+        if (false) {
             FolderSetupScreen(onPick = { folderPicker.launch(null) }, onSkip = { OnlineSettings.setSkipFolder(true) })
         } else {
             AuroraApp(

@@ -169,6 +169,6 @@ private fun FlashPlayer(game: Swf, onClose: () -> Unit) {
             },
             onRelease = { it.destroy() },
         )
-        TextButton(modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding(), onClick = onClose) { Text("✕", color = Color.White, fontSize = 22.sp) }
+        com.aurora.music.ui.BotoesSumidos(Modifier.align(Alignment.TopEnd)) { TextButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 22.sp) } }
     }
 }

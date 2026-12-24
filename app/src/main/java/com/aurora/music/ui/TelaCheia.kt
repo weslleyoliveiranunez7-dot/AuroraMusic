@@ -14,6 +14,16 @@ import androidx.core.view.WindowInsetsControllerCompat
 @Composable
 fun TelaCheia() {
     val view = LocalView.current
+    // o Android traz as barras de volta ao tocar ou deslizar: esconde de novo
+    LaunchedEffect(view) {
+        while (true) {
+            kotlinx.coroutines.delay(2_500)
+            var c = view.context
+            while (c !is Activity && c is ContextWrapper) c = c.baseContext
+            val janela = (view.parent as? DialogWindowProvider)?.window ?: (c as? Activity)?.window
+            janela?.let { WindowCompat.getInsetsController(it, view).hide(WindowInsetsCompat.Type.systemBars()) }
+        }
+    }
     DisposableEffect(view) {
         var c = view.context
         while (c !is Activity && c is ContextWrapper) c = c.baseContext

@@ -1,5 +1,6 @@
 package com.aurora.music.ui.cloud
 
+import com.aurora.music.ui.ControlesNaTela
 import android.annotation.SuppressLint
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -85,6 +86,15 @@ internal fun PokiPlayer(start: String, kids: Boolean, onClose: () -> Unit) {
                     settings.domStorageEnabled = true
                     settings.mediaPlaybackRequiresUserGesture = false
                     settings.allowFileAccess = false
+                    settings.databaseEnabled = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    // muitos jogos recusam o WebView: apresenta como Chrome
+                    settings.userAgentString = settings.userAgentString.replace("; wv", "").replace("Version/4.0 ", "")
+                    android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webChromeClient = android.webkit.WebChromeClient()
+                    isFocusableInTouchMode = true
+                    requestFocus()
                     webViewClient = object : WebViewClient() {
                         // a página não sai do Poki; no Kids, não sai nem do jogo escolhido
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -102,8 +112,8 @@ internal fun PokiPlayer(start: String, kids: Boolean, onClose: () -> Unit) {
                     web = this
                 }
             }, onRelease = { it.destroy() })
-            if (botoes) com.aurora.music.ui.ControlesNaTela(web)
-            Row(Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = .45f), RoundedCornerShape(50))) {
+            if (botoes) ControlesNaTela(web)
+            com.aurora.music.ui.BotoesSumidos(Modifier.align(Alignment.TopEnd)) {
                 TextButton(onClick = { botoes = !botoes }) { Text("🎮", color = Color.White) }
                 TextButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 18.sp) }
             }

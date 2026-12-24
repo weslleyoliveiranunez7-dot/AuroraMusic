@@ -244,6 +244,7 @@ private fun Content(
                 Text("TOCANDO AGORA", color = Color.White.copy(alpha = 0.7f), fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                 Text(track?.album ?: "Panda Music", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+                if (track != null) TransmitirFaixa(track, { if (state.isPlaying) onToggle() }, positionProvider)
             Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, "Mais opções", tint = Color.White) }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

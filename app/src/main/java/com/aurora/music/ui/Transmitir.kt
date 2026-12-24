@@ -36,7 +36,7 @@ private var noAr by mutableStateOf<Dlna.Aparelho?>(null)
 /** Botão que manda o vídeo atual para um Chromecast. Só links http. */
 @Suppress("DEPRECATION")
 @Composable
-fun CastButton(url: String, title: String, onSent: () -> Unit = {}, position: () -> Long = { 0L }) {
+fun CastButton(url: String, title: String, onSent: () -> Unit = {}, position: () -> Long = { 0L }, tipo: String? = null) {
     if (!url.startsWith("http")) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -91,7 +91,7 @@ fun CastButton(url: String, title: String, onSent: () -> Unit = {}, position: ()
     }
     // olha só o caminho: links com ?token= continuam reconhecidos
     val caminho = url.substringBefore('?').substringBefore('#').lowercase()
-    val type = when (caminho.substringAfterLast('.')) {
+    val type = tipo ?: when (caminho.substringAfterLast('.')) {
         "m3u8" -> "application/x-mpegURL"
         "mpd" -> "application/dash+xml"
         "ts" -> "video/mp2t"
