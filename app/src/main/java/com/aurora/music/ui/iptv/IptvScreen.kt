@@ -1,5 +1,6 @@
 package com.aurora.music.ui.iptv
 
+import com.aurora.music.ui.ChannelOverlay
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -515,7 +516,7 @@ fun IptvPlayer(firstTitle: String, firstUrl: String, onClose: () -> Unit) {
             },
             update = { it.useController = !small },
         )
-        if (!small) com.aurora.music.ui.ChannelOverlay(title, url) { n, u -> channel = n to u }
+        if (!small) ChannelOverlay(title, url) { n, u -> channel = n to u }
         if (!small) Row(
             Modifier.align(Alignment.TopStart).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent))).padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
