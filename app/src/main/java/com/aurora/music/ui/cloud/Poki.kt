@@ -1,5 +1,6 @@
 package com.aurora.music.ui.cloud
 
+import com.aurora.music.ui.ControlesNaTela
 import android.annotation.SuppressLint
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -102,7 +103,7 @@ internal fun PokiPlayer(start: String, kids: Boolean, onClose: () -> Unit) {
                     web = this
                 }
             }, onRelease = { it.destroy() })
-            if (botoes) com.aurora.music.ui.ControlesNaTela(web)
+            if (botoes) ControlesNaTela(web)
             Row(Modifier.align(Alignment.TopEnd).padding(6.dp).background(Color.Black.copy(alpha = .45f), RoundedCornerShape(50))) {
                 TextButton(onClick = { botoes = !botoes }) { Text("🎮", color = Color.White) }
                 TextButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 18.sp) }
