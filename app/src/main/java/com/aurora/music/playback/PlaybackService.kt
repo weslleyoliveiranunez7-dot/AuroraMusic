@@ -265,7 +265,6 @@ class PlaybackService : MediaSessionService() {
         if (player.mediaItemCount == 0) return
         // O clipe é o que mais falha: depois de 2 tentativas, volta para só som.
         if (retryAttempt >= 2 && OnlineSettings.videoMode) {
-            OnlineSettings.setVideoMode(false, apply = false)
             OnlineControls.apply(player, false)
         }
         val index = player.currentMediaItemIndex

@@ -38,7 +38,7 @@ object YouTube {
     private val clients = mapOf(
         "VISIONOS" to Client("VISIONOS", "101", "1.02", UA, mapOf("deviceMake" to "Apple", "deviceModel" to "RealityDevice17,1", "osName" to "visionOS", "osVersion" to "26.5.23O471")),
         "ANDROID_VR" to Client("ANDROID_VR", "28", "1.65.10", "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", mapOf("deviceMake" to "Oculus", "deviceModel" to "Quest 3", "androidSdkVersion" to 32, "osName" to "Android", "osVersion" to "12L")),
-        "IOS" to Client("IOS", "5", "20.10.4", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", mapOf("deviceMake" to "Apple", "deviceModel" to "iPhone16,2", "osName" to "iPhone", "osVersion" to "18.3.2.22D82")),
+        "IOS" to Client("IOS", "5", "21.26.4", "com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)", mapOf("deviceMake" to "Apple", "deviceModel" to "iPhone16,2", "osName" to "iPhone", "osVersion" to "18.3.2.22D82")),
     )
     private val order = mapOf(
         "player" to listOf("VISIONOS", "ANDROID_VR", "IOS"),
@@ -49,6 +49,22 @@ object YouTube {
     private val working = ConcurrentHashMap<String, String>()
     @Volatile private var visitor: String? = null
     private val streamCache = ConcurrentHashMap<String, Streams>()
+
+    // Clientes cujo link foi recusado (403/410): ficam no fim da fila por 10 minutos.
+    private val refused = ConcurrentHashMap<String, Long>()
+
+    private fun clientOf(url: String) = Regex("[?&]c=([A-Z_]+)").find(url)?.groupValues?.get(1)
+
+    /** O googlevideo exige o mesmo User-Agent do cliente que gerou o link. */
+    fun userAgentFor(url: String): String = clients[clientOf(url)]?.ua ?: UA
+
+    /** O servidor recusou o link: esquece e passa a preferir outro cliente. */
+    fun reject(url: String) {
+        streamCache.entries.removeAll { it.value.audio == url || it.value.video == url }
+        clientOf(url)?.let { refused[it] = System.currentTimeMillis() + 600_000 }
+        working.remove("player")
+        visitor = null
+    }
 
     // ---------- HTTP ----------
 
@@ -85,20 +101,22 @@ object YouTube {
 
     private fun <T : Any> ask(kind: String, fields: JSONObject, check: (JSONObject) -> T?): T? {
         for (round in 0..1) {
-            val vis = visitorId() ?: return null
+            val vis = visitorId() // sem visitor ainda dá para tentar
             var bot = false
             val names = buildList {
                 working[kind]?.let { add(it) }
                 order[kind].orEmpty().forEach { if (it !in this) add(it) }
             }
-            for (name in names) {
+            val now = System.currentTimeMillis()
+            val ordered = if (kind == "player") names.sortedBy { if ((refused[it] ?: 0L) > now) 1 else 0 } else names
+            for (name in ordered) {
                 val c = clients[name] ?: continue
                 val body = JSONObject(fields.toString()).put("context", JSONObject().put("client", c.ctx()))
                 val headers = mapOf(
                     "User-Agent" to c.ua, "Content-Type" to "application/json",
                     "X-Youtube-Client-Name" to c.id, "X-Youtube-Client-Version" to c.version,
-                    "Origin" to "https://www.youtube.com", "X-Goog-Visitor-Id" to vis,
-                )
+                    "Origin" to "https://www.youtube.com",
+                ) + (vis?.let { mapOf("X-Goog-Visitor-Id" to it) } ?: emptyMap())
                 val (st, reply) = runCatching {
                     http("POST", "https://www.youtube.com/youtubei/v1/$kind?prettyPrint=false", headers, body.toString())
                 }.getOrDefault(0 to "")
@@ -317,7 +335,7 @@ object YouTube {
     }
 
     private fun linkWorks(url: String): Boolean = runCatching {
-        val (st, _) = http("GET", url, mapOf("User-Agent" to "Mozilla/5.0", "Range" to "bytes=0-1"), null)
+        val (st, _) = http("GET", url, mapOf("User-Agent" to userAgentFor(url), "Range" to "bytes=0-1"), null)
         st == 200 || st == 206
     }.getOrDefault(false)
 }

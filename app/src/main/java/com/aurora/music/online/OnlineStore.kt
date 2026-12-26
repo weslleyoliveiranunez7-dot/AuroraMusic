@@ -41,6 +41,7 @@ object OnlineResolver : ResolvingDataSource.Resolver {
         val real = (if (OnlineUris.variant(dataSpec.uri) == "v") s.video else s.audio)
             ?: throw IOException("Sem esse formato")
         return dataSpec.withUri(Uri.parse(real))
+            .withAdditionalHeaders(mapOf("User-Agent" to YouTube.userAgentFor(real)))
     }
 }
 
@@ -89,8 +90,10 @@ object OnlineStore {
     // ---------- Fábricas de leitura ----------
 
     private fun resolving(): DataSource.Factory = ResolvingDataSource.Factory(
-        DefaultHttpDataSource.Factory().setUserAgent("Mozilla/5.0").setAllowCrossProtocolRedirects(true)
-            .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000),
+        ChunkedDataSource.Factory(
+            DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15_000).setReadTimeoutMs(20_000),
+        ),
         OnlineResolver,
     )
 
@@ -232,7 +235,10 @@ object OnlineStore {
     }
 
     fun removeCached(id: String) {
-        autoCache?.let { c -> listOf('a', 'v').forEach { runCatching { c.removeResource(OnlineUris.make(id, it)) } } }
+        autoCache?.let { c ->
+            val a = OnlineUris.make(id, 'a'); val v = OnlineUris.make(id, 'v')
+            c.keys.filter { it == a || it.startsWith(v) }.forEach { runCatching { c.removeResource(it) } }
+        }
         version.update { it + 1 }
     }
 

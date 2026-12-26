@@ -44,7 +44,12 @@ class OnlineMediaSourceFactory(context: Context) : MediaSource.Factory {
         val id = uri?.let { OnlineUris.id(it) } ?: return local.createMediaSource(mediaItem)
         val audio = online.createMediaSource(mediaItem.buildUpon().setUri(OnlineUris.make(id, 'a')).build())
         if (OnlineUris.variant(uri) != "m") return audio
-        val video = online.createMediaSource(MediaItem.fromUri(OnlineUris.make(id, 'v')))
+        // Cada qualidade tem sua própria entrada no cache: misturar pedaços de arquivos diferentes corrompe o vídeo.
+        val quality = if (com.aurora.music.Economia.on) 360 else 480
+        val video = online.createMediaSource(
+            MediaItem.Builder().setUri(OnlineUris.make(id, 'v'))
+                .setCustomCacheKey("${OnlineUris.make(id, 'v')}&h=$quality").build(),
+        )
         return MergingMediaSource(audio, video)
     }
 }
