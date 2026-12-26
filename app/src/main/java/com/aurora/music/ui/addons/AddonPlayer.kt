@@ -85,14 +85,22 @@ fun AddonPlayer(req: PlayRequest, onClose: () -> Unit) {
     var locked by remember { mutableStateOf(false) }
     var resize by remember { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     var sleep by remember { mutableIntStateOf(0) } // minutos; 0 = desligado
-    var stillThere by remember(req) { mutableStateOf(req.auto >= 3) }
+    val parado = AddonStore.perguntar > 0 && req.auto >= AddonStore.perguntar
+    var stillThere by remember(req) { mutableStateOf(parado) }
     val player = remember(req) {
         val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setDefaultRequestProperties(req.stream.headers)
         val buffer = DefaultLoadControl.Builder().apply {
-            if (com.aurora.music.Leve.on) setBufferDurationsMs(15_000, 30_000, 2_500, 5_000)
+            if (com.aurora.music.Leve.on) {
+                setBufferDurationsMs(15_000, 30_000, 2_500, 5_000)
+                setTargetBufferBytes(24 * 1024 * 1024) // teto de memória em aparelho fraco
+            }
             else if (AddonStore.bigBuffer) setBufferDurationsMs(60_000, 180_000, 2_500, 5_000)
         }.build()
-        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http))).setLoadControl(buffer).build().apply {
+        ExoPlayer.Builder(context, androidx.media3.exoplayer.DefaultRenderersFactory(context).setEnableDecoderFallback(true).setExtensionRendererMode(androidx.media3.exoplayer.DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
+            // M2TS/TS: também lê as faixas DTS de Blu-ray
+            .setMediaSourceFactory(DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, http), androidx.media3.extractor.DefaultExtractorsFactory().setTsExtractorFlags(androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ENABLE_HDMV_DTS_AUDIO_STREAMS)))
+            .setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true).setLoadControl(buffer).build().apply {
             com.aurora.music.Economia.limit(this)
             val audio = when (AddonStore.audio) { "pt" -> "pt"; "en" -> "en"; else -> null }
             if (audio != null) trackSelectionParameters = trackSelectionParameters.buildUpon().setPreferredAudioLanguage(audio).build()
@@ -111,7 +119,7 @@ fun AddonPlayer(req: PlayRequest, onClose: () -> Unit) {
             seekTo(req.start ?: LibraryStore.position(req.videoId))
             prepare()
             // fica carregando enquanto a vinheta passa; só começa depois
-            playWhenReady = !(req.meta.type == "movie" && com.aurora.music.ui.Gostos.vinheta && com.aurora.music.ui.Sala.codigo.isEmpty()) && req.auto < 3
+            playWhenReady = !(req.meta.type == "movie" && com.aurora.music.ui.Gostos.vinheta && com.aurora.music.ui.Sala.codigo.isEmpty()) && !parado
         }
     }
     fun save() { if (req.track) LibraryStore.progress(Progress(req.meta, req.videoId, req.title, player.currentPosition, player.duration)) }
@@ -166,7 +174,7 @@ fun AddonPlayer(req: PlayRequest, onClose: () -> Unit) {
     LaunchedEffect(contando) {
         if (contando) {
             contagem.snapTo(0f)
-            contagem.animateTo(1f, androidx.compose.animation.core.tween(8_000, easing = androidx.compose.animation.core.LinearEasing))
+            contagem.animateTo(1f, androidx.compose.animation.core.tween(AddonStore.espera * 1_000, easing = androidx.compose.animation.core.LinearEasing))
             playNext(auto = true)
         }
     }
@@ -188,6 +196,15 @@ fun AddonPlayer(req: PlayRequest, onClose: () -> Unit) {
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     setShowSubtitleButton(true)
+                    // legenda limpa: branca, contorno preto, sem caixa atrás
+                    subtitleView?.apply {
+                        setApplyEmbeddedStyles(false)
+                        setStyle(androidx.media3.ui.CaptionStyleCompat(
+                            android.graphics.Color.WHITE, android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
+                            androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, android.graphics.Color.BLACK, android.graphics.Typeface.DEFAULT_BOLD,
+                        ))
+                        setFractionalTextSize(0.05f)
+                    }
                     // toque duplo nas laterais volta ou avança 10 s
                     val view = this
                     val gestures = GestureDetector(ctx, object : GestureDetector.SimpleOnGestureListener() {
@@ -241,7 +258,7 @@ fun AddonPlayer(req: PlayRequest, onClose: () -> Unit) {
                 }
             }
             val isSeries = req.next.isNotEmpty() || req.meta.type == "series"
-            val nearEnd = player.duration > 0 && position > player.duration * 90 / 100
+            val nearEnd = player.duration > 0 && position > player.duration * 95 / 100
             Row(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!intro) com.aurora.music.ui.PularTrechos(
                     player, req.videoId, com.aurora.music.ui.Aberturas.chave(req.videoId), isSeries,
@@ -262,6 +279,7 @@ fun AddonPlayer(req: PlayRequest, onClose: () -> Unit) {
                 }
             }
         }
+        if (!small && !locked && !intro && (nearEnd(player.duration, position) || ended)) EmSeguida(req, Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 16.dp), { playNext() }, onClose)
         if (episodios && !small && !locked) Column(
             Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(340.dp).background(Color(0xF2141414)).padding(12.dp),
         ) {

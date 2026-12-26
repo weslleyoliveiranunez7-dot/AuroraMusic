@@ -157,6 +157,7 @@ fun AuroraApp(
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
+    var carro by rememberSaveable { mutableStateOf(false) }
     var chip by rememberSaveable { mutableIntStateOf(0) }
     var openPlaylistId by rememberSaveable { mutableStateOf<Long?>(null) }
     var openSmartId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -173,6 +174,7 @@ fun AuroraApp(
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     remember { com.aurora.music.ui.cloud.XboxAccount.init(appCtx) }
     var lastVideo by rememberSaveable { mutableIntStateOf(4) }
+    LaunchedEffect(com.aurora.music.ui.addons.Seguinte.abrir) { if (com.aurora.music.ui.addons.Seguinte.abrir != null) tab = 5 }
     var lastMusic by rememberSaveable { mutableIntStateOf(2) }
     if (tab == 4 || tab == 5) lastVideo = tab
     if (tab in 1..3) lastMusic = tab
@@ -228,7 +230,7 @@ fun AuroraApp(
     }
     val results = remember(query, tracks) {
         val q = query.trim().lowercase()
-        if (q.isEmpty()) emptyList() else tracks.filter { it.searchKey.contains(q) }
+        if (q.isEmpty()) emptyList() else tracks.filter { com.aurora.music.library.combina(it.searchKey, q) }
     }
     val playList = remember(plays) { plays.map { Play(it.trackId, it.playedAt) } }
     val smart = remember(tracks, trackById, favoriteSet, playList) {
@@ -292,7 +294,7 @@ fun AuroraApp(
                     else runCatching { com.aurora.music.iptv.IptvStore.load(com.aurora.music.iptv.Kind.LIVE) }.getOrDefault(emptyList())
                 val number = name.removePrefix("canal ").toIntOrNull()
                 val tv = if (number != null) live.getOrNull(number - 1) else live.firstOrNull { it.name.contains(name.removePrefix("canal "), true) }
-                val song = tracks.firstOrNull { it.searchKey.contains(name.removePrefix("música ")) }
+                val song = tracks.firstOrNull { com.aurora.music.library.combina(it.searchKey, name.removePrefix("música ")) }
                 val url = tv?.url
                 if (tv != null && url != null) { VideoHost.player?.pause(); iptvTitle = tv.name; iptvUrl = url }
                 else if (song != null) onPlayQueue(listOf(song), 0)
@@ -378,6 +380,7 @@ fun AuroraApp(
                             onSearch = { finder = 1 },
                             onMyList = { finder = 2 },
                             onVoice = { voice(it) },
+                            onMenu = { menu = true },
                             onOpenPlayer = { showNow = true },
                             onEpisode = { PendingResume.item = it; showIptv = false; tab = 5 },
                             topSection = { Top50HomeCards(top, onOpenTop = { showTop = true }, onOpenPost = { showPostId = it }) },
@@ -389,7 +392,7 @@ fun AuroraApp(
                             artists = artists,
                             currentMediaId = state.mediaId,
                             favorites = favoriteSet,
-                            onPlay = { onPlayQueue(results, it) },
+                            onPlay = onPlayQueue,
                             onFavorite = { toggleFavorite(it) },
                             onMore = { moreFor(it) },
                         )
@@ -463,7 +466,7 @@ fun AuroraApp(
                         onFavorite = { currentTrack?.let { toggleFavorite(it) } },
                     )
                 }
-                if (!isTv) BottomNav(tabs.take(4), groupOf(tab), onMore = { menu = true }) { openGroup(it) }
+                if (!isTv) BottomNav(groupOf(tab)) { g -> if (g == groupOf(tab)) tab = 0 else openGroup(g) }
             }
             }
         }
@@ -525,9 +528,8 @@ fun AuroraApp(
         Playing.request?.let { r -> AddonPlayer(r) { Playing.request = null } }
         AssistirJuntoCamada()
         if (channel24) Canal24 { channel24 = false }
-        if (radioOpen) RadioScreen { radioOpen = false }
+        if (radioOpen) RadioScreen(onClose = { radioOpen = false }, onMinhaRadio = { myRadio() })
         if (party) FestaScreen(tracks) { party = false }
-        if (FlashGames.open) FlashScreen { FlashGames.open = false }
     }
 
     UpdatePrompt()
@@ -535,13 +537,19 @@ fun AuroraApp(
         fun lista(c: Int) { chip = c; openPlaylistId = null; openSmartId = null; showTop = false; tab = 2 }
         MenuPanda(
             listOf(
+                "Principais" to listOf(
+                    ItemMenu("Filmes e séries", Icons.Rounded.Tv) { showIptv = false; tab = 5 },
+                    ItemMenu("Minhas músicas", Icons.Rounded.Headphones) { lista(0) },
+                    ItemMenu("Buscar tudo", Icons.Rounded.Search) { finder = 1 },
+                    ItemMenu("Modo DJ", Icons.Rounded.Album) { com.aurora.music.ui.dj.DjStudio.aberto = true },
+                    ItemMenu("Modo carro", Icons.Rounded.Headphones) { carro = true },
+                ),
                 "Música" to listOf(
                     ItemMenu("Minha rádio 24h", Icons.Rounded.Podcasts) { myRadio() },
                     ItemMenu("Rádio", Icons.Rounded.Radio) { openRadio() },
                     ItemMenu("Curtidas", Icons.Rounded.Favorite) { lista(1) },
                     ItemMenu("Histórico", Icons.Rounded.History) { lista(3) },
                     ItemMenu("Importar playlist", Icons.Rounded.PlaylistAdd) { ImportarPlaylist.aberto = true },
-                    ItemMenu("DJ Studio", Icons.Rounded.Album) { com.aurora.music.ui.dj.DjStudio.aberto = true },
                 ),
                 "Vídeos" to listOf(
                     ItemMenu("Canal 24h", Icons.Rounded.Tv) { channel24 = true },
@@ -561,6 +569,7 @@ fun AuroraApp(
             ),
         ) { menu = false }
     }
+    if (carro) ModoCarro(currentTrack, state, onToggle, onNext, onPrevious, { voice(it) }) { carro = false }
     if (choosing) Escolhe(
         onPick = { choosing = false; PendingResume.item = com.aurora.music.ui.addons.Progress(it, "", "", 0, 0); showIptv = false; tab = 5 },
         onClose = { choosing = false },
@@ -706,29 +715,21 @@ fun AuroraApp(
     }
 }
 
+/** Só três ícones: vídeo, música e jogo. Tocar no escolhido volta ao Início. */
 @Composable
-private fun BottomNav(items: List<NavTab>, selected: Int, onMore: () -> Unit, onSelect: (Int) -> Unit) {
-    val fundoBarra = Color(0xF21C1C22)
-    Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 6.dp, bottom = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.clip(CircleShape).background(fundoBarra).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            items.forEachIndexed { i, t ->
-                val ativo = i == selected
-                val fundo by androidx.compose.animation.animateColorAsState(if (ativo) Color.White.copy(alpha = .14f) else Color.Transparent, label = "aba")
+private fun BottomNav(selected: Int, onSelect: (Int) -> Unit) {
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 6.dp, bottom = 8.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.clip(CircleShape).background(Color(0xE6141418)).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            // o número é o grupo usado por openGroup
+            listOf(1 to tabs[1], 3 to tabs[3], 2 to tabs[2]).forEach { (grupo, t) ->
+                val ativo = grupo == selected
                 Box(
-                    Modifier.size(52.dp).clip(CircleShape).background(fundo)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
+                    Modifier.size(46.dp).clip(CircleShape).background(if (ativo) Color.White.copy(alpha = .10f) else Color.Transparent)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(grupo) },
                     contentAlignment = Alignment.Center,
-                ) { Icon(t.icon, t.label, tint = if (ativo) Color.White else Color(0xFF8E8E98), modifier = Modifier.size(26.dp)) }
+                ) { Icon(t.icon, t.label, tint = if (ativo) Color.White else Color(0xFF8E8E98), modifier = Modifier.size(24.dp)) }
             }
         }
-        Box(
-            Modifier.size(52.dp).clip(CircleShape).background(fundoBarra).clickable(onClick = onMore),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Rounded.MoreHoriz, "Menu", tint = Color.White, modifier = Modifier.size(26.dp)) }
     }
 }
 

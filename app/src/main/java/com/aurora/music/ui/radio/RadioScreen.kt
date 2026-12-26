@@ -7,7 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -46,8 +46,10 @@ private val estacoes = listOf(
 )
 
 @Composable
-fun RadioScreen(onClose: () -> Unit) {
+fun RadioScreen(onClose: () -> Unit, onMinhaRadio: () -> Unit = {}) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("radio", android.content.Context.MODE_PRIVATE) }
+    var favoritas by remember { mutableStateOf(prefs.getStringSet("favoritas", emptySet()).orEmpty().toSet()) }
     var atual by remember { mutableIntStateOf(0) }
     var tocando by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("Escolha uma rádio") }
@@ -134,11 +136,30 @@ fun RadioScreen(onClose: () -> Unit) {
             }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-            itemsIndexed(estacoes) { i, e ->
-                Text(
-                    e.nome, color = if (i == atual) Sp.Green else Color.White, fontSize = 15.sp,
-                    modifier = Modifier.fillMaxWidth().clickable { tocar(i) }.padding(vertical = 12.dp),
-                )
+            item {
+                Text("📻  Minha rádio 24h (suas músicas)", color = Color.White, fontSize = 15.sp,
+                    modifier = Modifier.fillMaxWidth().clickable { player.pause(); onClose(); onMinhaRadio() }.padding(vertical = 12.dp))
+            }
+            val grupos = listOf(
+                "★ Favoritas" to estacoes.filter { it.nome in favoritas },
+                "Música" to estacoes.filter { it.nome !in favoritas && "CBN" !in it.nome },
+                "Notícias" to estacoes.filter { it.nome !in favoritas && "CBN" in it.nome },
+            )
+            grupos.filter { it.second.isNotEmpty() }.forEach { (titulo, lista) ->
+                item { Text(titulo, color = Sp.Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp)) }
+                items(lista) { e ->
+                    val i = estacoes.indexOf(e)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            e.nome, color = if (i == atual) Sp.Green else Color.White, fontSize = 15.sp,
+                            modifier = Modifier.weight(1f).clickable { tocar(i) }.padding(vertical = 12.dp),
+                        )
+                        Botao(if (e.nome in favoritas) "★" else "☆") {
+                            favoritas = if (e.nome in favoritas) favoritas - e.nome else favoritas + e.nome
+                            prefs.edit().putStringSet("favoritas", favoritas).apply()
+                        }
+                    }
+                }
             }
         }
     }

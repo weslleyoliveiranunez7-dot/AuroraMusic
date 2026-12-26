@@ -275,6 +275,7 @@ private fun AmbientContent(
                 ),
             ),
         )
+        Halo(accent, state.isPlaying && !calm && !com.aurora.music.Leve.on)
         if (AmbientSettings.particles && !calm) Particles(accent, state.isPlaying)
         if (AmbientSettings.lights) EdgeGlow(accent, state.isPlaying, calm)
 
@@ -753,5 +754,20 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text(label, color = if (selected) Color.Black else Color.White, fontSize = 13.sp, maxLines = 1)
+    }
+}
+
+/** Brilho suave na cor da capa que "respira" com a música, com as bordas escurecidas. */
+@Composable
+private fun Halo(cor: Color, vivo: Boolean) {
+    var fase by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    LaunchedEffect(vivo) {
+        if (!vivo) return@LaunchedEffect
+        while (true) androidx.compose.runtime.withFrameMillis { fase = (it % 9_000L) / 9_000f }
+    }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        val onda = (kotlin.math.sin(fase * 2 * Math.PI).toFloat() + 1f) / 2f
+        drawRect(Brush.radialGradient(listOf(cor.copy(alpha = .14f + .10f * onda), Color.Transparent), radius = size.maxDimension * (.45f + .08f * onda)))
+        drawRect(Brush.radialGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .6f)), radius = size.maxDimension * .72f))
     }
 }

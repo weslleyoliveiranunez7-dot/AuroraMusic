@@ -34,12 +34,6 @@ jobs:
             echo "KEYSTORE_FILE=$RUNNER_TEMP/panda.jks" >> "$GITHUB_ENV"
           fi
 
-      - name: Baixar o Ruffle (jogos Flash)
-        run: |
-          npm pack @ruffle-rs/ruffle@0.1.0-nightly.2025.2.12
-          mkdir -p app/src/main/assets/ruffle
-          tar -xzf ruffle-rs-ruffle-*.tgz -C app/src/main/assets/ruffle --strip-components=1
-
       - name: Compilar celular e TV
         run: |
           set -o pipefail

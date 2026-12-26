@@ -43,14 +43,10 @@ fun Mascote(humor: Humor, tamanho: Dp = 72.dp, modifier: Modifier = Modifier) {
         while (true) { delay(humor.ms); passo++ }
     }
     // sem suavização, para os pixels ficarem nítidos
-    val natal = remember { java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) == java.util.Calendar.DECEMBER }
     Box(modifier.size(tamanho)) {
         Image(
             ImageBitmap.imageResource(humor.quadros[passo % humor.quadros.size]), "Mascote Panda",
             Modifier.fillMaxSize(), filterQuality = FilterQuality.None,
-        )
-        if (natal && humor != Humor.DORMINDO) Image(
-            ImageBitmap.imageResource(R.drawable.panda_gorro), null, Modifier.fillMaxSize(), filterQuality = FilterQuality.None,
         )
     }
 }

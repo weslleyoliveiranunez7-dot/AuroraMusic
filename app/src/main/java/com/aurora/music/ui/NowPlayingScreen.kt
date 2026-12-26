@@ -137,7 +137,7 @@ fun MiniPlayer(
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Mascote(if (state.isPlaying) Humor.DANCANDO else Humor.DORMINDO, 32.dp, Modifier.offset(x = (maxWidth - 32.dp) * fraction))
     }
-    val capsula = RoundedCornerShape(32.dp)
+    val capsula = RoundedCornerShape(20.dp)
     Row(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(64.dp).clip(capsula).background(bg)
             .border(1.dp, Color.White.copy(alpha = .12f), capsula).clickable(onClick = onOpen).padding(horizontal = 6.dp),

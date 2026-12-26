@@ -66,6 +66,8 @@ class PlaybackService : MediaSessionService() {
     private var retryJob: Job? = null
     private var waitingForNetwork = false
     private var localSkips = 0
+    private var stallJob: Job? = null
+    private var stalls = 0
     private val connectivity by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager }
 
     private val netCallback = object : ConnectivityManager.NetworkCallback() {
@@ -95,6 +97,18 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            // música online presa carregando: pede um link novo e continua do mesmo ponto
+            stallJob?.cancel()
+            if (playbackState == Player.STATE_BUFFERING) stallJob = mainScope.launch {
+                delay(12_000)
+                val id = player.currentMediaItem?.localConfiguration?.uri?.let { OnlineUris.id(it) }
+                if (id != null && player.playWhenReady && stalls < 3 && hasNetwork()) {
+                    stalls++
+                    YouTube.invalidate(id)
+                    player.stop()
+                    player.prepare()
+                }
+            }
             if (playbackState == Player.STATE_READY) {
                 retryAttempt = 0
                 waitingForNetwork = false
@@ -105,6 +119,7 @@ class PlaybackService : MediaSessionService() {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             retryJob?.cancel()
             retryAttempt = 0
+            stalls = 0
             warmCache(mediaItem)
             // adianta a próxima: link e áudio já ficam prontos para a troca ser imediata
             if (player.hasNextMediaItem()) warmCache(player.getMediaItemAt(player.nextMediaItemIndex))
@@ -152,7 +167,7 @@ class PlaybackService : MediaSessionService() {
             // Buffer maior: aguenta quedas curtas de internet sem engasgar.
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(30_000, 90_000, 1_200, 3_000)
+                    .setBufferDurationsMs(30_000, 90_000, 700, 2_000)
                     .setPrioritizeTimeOverSizeThresholds(true)
                     .build(),
             )

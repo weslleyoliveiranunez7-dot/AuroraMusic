@@ -20,5 +20,5 @@ data class Track(
     val artworkUri: Uri? get() = coverUri
 
     /** Texto minúsculo pré-calculado: a busca vira um simples `contains`. */
-    val searchKey: String = "$title ${artist.orEmpty()} ${album.orEmpty()}".lowercase()
+    val searchKey: String = limpar("$title ${artist.orEmpty()} ${album.orEmpty()}")
 }

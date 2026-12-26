@@ -23,6 +23,7 @@ data class Info(
     val description: String, val year: String, val episodes: List<Ep>,
     val background: String = "", val rating: String = "", val genres: String = "",
     val trailers: List<String> = emptyList(), // ids do YouTube
+    val runtime: String = "", // duração, ex.: "120 min"
 )
 data class Stream(val label: String, val url: String, val headers: Map<String, String> = emptyMap())
 data class Sub(val url: String, val lang: String)
@@ -93,6 +94,8 @@ object AddonStore {
         audio = p.getString("audio", "original") ?: "original"
         bigBuffer = p.getBoolean("buffer", false)
         autoNext = p.getBoolean("next", true)
+        espera = p.getInt("espera", 8)
+        perguntar = p.getInt("perguntar", 3)
         addons = runCatching {
             JSONArray(p.getString("list", "[]")).objects().map {
                 Addon(it.getString("url"), it.getString("name"), it.getJSONObject("manifest"))
@@ -118,6 +121,12 @@ object AddonStore {
         private set
     var bigBuffer by mutableStateOf(false)
         private set
+    var espera by mutableStateOf(8)
+        private set
+    fun chooseEspera(v: Int) { espera = v; prefs?.edit()?.putInt("espera", v)?.apply() }
+    var perguntar by mutableStateOf(3) // 0 = nunca
+        private set
+    fun choosePerguntar(v: Int) { perguntar = v; prefs?.edit()?.putInt("perguntar", v)?.apply() }
     var autoNext by mutableStateOf(true)
         private set
     fun chooseSpeed(v: Float) { speed = v; prefs?.edit()?.putFloat("speed", v)?.apply() }
@@ -224,6 +233,7 @@ object AddonStore {
                 j.optString("background"), j.optString("imdbRating"), j.optJSONArray("genres").strings().joinToString(" · "),
                 (j.optJSONArray("trailerStreams").objects().map { it.optString("ytId") } + j.optJSONArray("trailers").objects().map { it.optString("source") })
                     .filter { it.matches(Regex("[A-Za-z0-9_-]{11}")) }.distinct(),
+                runtime = j.optString("runtime"),
             ).also { infos.put(chave, System.currentTimeMillis() to it) }
         }
         return null

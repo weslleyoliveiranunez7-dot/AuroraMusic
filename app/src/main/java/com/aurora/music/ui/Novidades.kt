@@ -556,7 +556,10 @@ private val VERMELHO = Color(0xFFE50914)
 
 @Composable
 internal fun TituloFileira(texto: String) =
-    Text(decifrado(texto), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 6.dp))
+    androidx.compose.foundation.layout.Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(end = 8.dp).background(Color(0xFFE50914), RoundedCornerShape(2.dp)).padding(horizontal = 2.dp, vertical = 10.dp))
+        Text(decifrado(texto), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+    }
 
 @Composable
 internal fun Capsula(texto: String, marcada: Boolean, onClick: () -> Unit) {

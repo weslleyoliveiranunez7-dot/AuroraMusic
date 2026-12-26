@@ -67,13 +67,13 @@ private fun auroraColors() = darkColorScheme(
 
 @Composable
 fun AuroraTheme(content: @Composable () -> Unit) {
-    // cantos pequenos em menus, janelas e campos
+    // cantos arredondados em menus, janelas e campos
     val cantos = androidx.compose.material3.Shapes(
-        extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-        small = androidx.compose.foundation.shape.RoundedCornerShape(4.dp),
-        medium = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
-        large = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
-        extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        extraSmall = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+        small = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+        medium = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
+        large = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+        extraLarge = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
     )
     MaterialTheme(colorScheme = auroraColors(), shapes = cantos, typography = Typography().withFont(Gotham)) {
         ProvideTextStyle(TextStyle(fontFamily = Gotham)) {

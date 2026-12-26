@@ -160,6 +160,20 @@ class PlaybackController(context: Context) {
         c.addMediaItem(itemOf(t))
     }
 
+    /** Na última faixa, junta à fila até 10 do mesmo artista ou gênero. */
+    fun completarFila(biblioteca: List<Track>) {
+        val c = controller ?: return
+        if (!ExtraSettings.continuar || ExtraSettings.pauseAtEnd || c.repeatMode != Player.REPEAT_MODE_OFF) return
+        if (c.mediaItemCount == 0 || c.hasNextMediaItem()) return
+        val naFila = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }.toSet()
+        val atual = biblioteca.firstOrNull { it.id.toString() == c.currentMediaItem?.mediaId }
+        val artista = atual?.artist ?: c.mediaMetadata.artist?.toString()
+        val livres = biblioteca.filter { it.id.toString() !in naFila }.shuffled()
+        val doArtista = livres.filter { artista != null && it.artist == artista }.take(5)
+        val doGenero = livres.filter { atual?.genre != null && it.genre == atual.genre && it !in doArtista }
+        (doArtista + doGenero).take(10).forEach { c.addMediaItem(itemOf(it)) }
+    }
+
     // ---------- Fila ----------
     fun queue(): List<QueueEntry> {
         val c = controller ?: return emptyList()

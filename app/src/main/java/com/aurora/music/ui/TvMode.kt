@@ -123,5 +123,5 @@ fun Modifier.tvFocus(radius: Int = 50): Modifier {
     val zoom by androidx.compose.animation.core.animateFloatAsState(if (focused) 1.06f else 1f, label = "foco")
     return this.graphicsLayer { scaleX = zoom; scaleY = zoom }
         .onFocusChanged { focused = it.isFocused }
-        .border(2.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(radius))
+        .border(3.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(radius))
 }

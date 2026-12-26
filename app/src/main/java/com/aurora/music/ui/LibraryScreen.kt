@@ -73,11 +73,14 @@ fun LibraryList(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .background(if (current) Sp.Green.copy(alpha = .14f) else Color.Transparent)
                     .combinedClickable(onClick = { onTrackClick(index) }, onLongClick = { onMore(track) })
-                    .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 8.dp, end = 0.dp, top = 8.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TrackArtwork(track, 48.dp)
+                TrackArtwork(track, 54.dp, 10.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -88,6 +91,8 @@ fun LibraryList(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                    SeloLocal(track)
                     Text(
                         listOfNotNull(track.artist, track.album).joinToString(" • ").ifEmpty { "Artista desconhecido" },
                         color = Sp.Dim,
@@ -95,6 +100,7 @@ fun LibraryList(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    }
                 }
                 IconButton(onClick = { onFavoriteClick(track) }) {
                     Icon(

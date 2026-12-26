@@ -131,6 +131,10 @@ fun PlaybackToolsDialog(onDismiss: () -> Unit) {
                     Text("Pausar ao fim de cada faixa", modifier = Modifier.weight(1f))
                     Switch(checked = ExtraSettings.pauseAtEnd, onCheckedChange = { ExtraSettings.setPauseAtEnd(it) })
                 }
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ao acabar a fila, tocar parecidas", modifier = Modifier.weight(1f))
+                    Switch(checked = ExtraSettings.continuar, onCheckedChange = { ExtraSettings.setContinuar(it) })
+                }
                 Spacer(Modifier.height(8.dp))
                 Text("Repetir trecho (A–B)", fontWeight = FontWeight.SemiBold)
                 val a = ExtraSettings.loopA

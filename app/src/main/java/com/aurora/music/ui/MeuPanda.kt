@@ -52,7 +52,7 @@ internal fun CapaSalva(m: Meta, modifier: Modifier = Modifier.size(112.dp, 168.d
     }
     val alfa by animateFloatAsState(if (bmp != null) 1f else 0f, tween(350), label = "alfa")
     Box(
-        modifier.tvFocus(8).clip(RoundedCornerShape(6.dp))
+        modifier.tvFocus(10).clip(RoundedCornerShape(10.dp)).androidx.compose.foundation.border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
             .then(if (bmp == null && !falhou) Modifier.esqueleto() else Modifier.background(Color(0xFF1F1F1F)))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,

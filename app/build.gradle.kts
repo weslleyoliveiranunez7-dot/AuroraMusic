@@ -88,6 +88,8 @@ dependencies {
     implementation(libs.androidx.compose.icons.extended)
 
     implementation(libs.androidx.media3.exoplayer)
+    // DTS, TrueHD e AC3 por software (FFmpeg, GPL-3.0); a versão acompanha a do Media3
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1")
     implementation(libs.androidx.media3.exoplayer.hls)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.media3.session)

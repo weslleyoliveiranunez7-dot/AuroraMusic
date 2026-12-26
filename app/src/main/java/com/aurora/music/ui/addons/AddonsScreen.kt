@@ -114,15 +114,24 @@ internal fun Poster(m: Meta, onClick: () -> Unit) {
     var previa by remember { mutableStateOf(false) }
     val lugar = remember { com.aurora.music.ui.LugarDaCapa() }
     Box(
-        Modifier.size(w.dp, (w * 3 / 2).dp).then(lugar.medir).graphicsLayer { scaleX = escala; scaleY = escala }.tvFocus(4)
-            .clip(RoundedCornerShape(4.dp)).background(Sp.Card)
+        Modifier.size(w.dp, (w * 3 / 2).dp).onFocusChanged { if (it.isFocused || it.hasFocus) SofaFoco.meta = m }.then(lugar.medir).graphicsLayer { scaleX = escala; scaleY = escala }.tvFocus(10)
+            .clip(RoundedCornerShape(10.dp)).background(Sp.Card).border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(10.dp))
             .combinedClickable(interactionSource = toque, indication = null, onLongClick = { previa = true }, onClick = { lugar.marcar(); onClick() }),
         contentAlignment = Alignment.Center,
     ) {
         if (img != null) Image(img, m.name, Modifier.fillMaxSize().graphicsLayer { alpha = visivel }, contentScale = ContentScale.Crop)
         else Text(m.name, color = Color.LightGray, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(6.dp))
+        // nome e tipo dentro da capa, sobre um degradê
+        if (img != null) androidx.compose.foundation.layout.Column(
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .92f))))
+                .padding(start = 7.dp, end = 7.dp, top = 22.dp, bottom = 6.dp),
+        ) {
+            Text(m.name, color = Color.White, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(if (m.type == "series") "Série" else "Filme", color = Color(0xFFB8B8B8), fontSize = 10.sp)
+        }
         if (m.id in Novidade.series) Text("NOVO EPISÓDIO", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Black, maxLines = 1,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).background(Color(0xFFE50914), RoundedCornerShape(2.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 6.dp).background(Color(0xFFE50914), RoundedCornerShape(2.dp)).padding(horizontal = 5.dp, vertical = 2.dp))
     }
     if (previa) com.aurora.music.ui.Previa(m, onClick) { previa = false }
 }
@@ -184,6 +193,7 @@ fun AddonsScreen() {
     remember { Profiles.init(context); AddonStore.init(context); LibraryStore.init(context); Gostos.init(context); Extras.init(context); Sync.init(context); Servers.init(context); Downloads.init(context); Novidade.carregar(context) }
     var resume by remember { mutableStateOf<Progress?>(null) }
     var open by remember { mutableStateOf<Meta?>(null) }
+    LaunchedEffect(Seguinte.abrir) { Seguinte.abrir?.let { open = it; Seguinte.abrir = null } }
     var settings by remember { mutableStateOf(false) }
     var downloads by remember { mutableStateOf(false) }
     var servers by remember { mutableStateOf(false) }
@@ -285,7 +295,8 @@ fun AddonsScreen() {
             LazyColumn(Modifier.fillMaxSize().background(Color.Black)) {
                 item {
                     topo()
-                    OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(16.dp, 8.dp), singleLine = true,
+                    if (com.aurora.music.ui.Tv.active) com.aurora.music.ui.TecladoTv(typed, { typed = it }, 13, Modifier.fillMaxWidth().padding(16.dp, 8.dp))
+                    else OutlinedTextField(typed, { typed = it }, Modifier.fillMaxWidth().padding(16.dp, 8.dp), singleLine = true,
                         leadingIcon = { Icon(Icons.Rounded.Search, null) }, label = { Text("Filmes e séries") })
                     if (query.isEmpty() && Gostos.buscas.isNotEmpty()) {
                         TituloFileira("Buscas recentes")
@@ -306,8 +317,10 @@ fun AddonsScreen() {
                 grade(found.orEmpty(), cols, { abrir(it, false) })
             }
         }
-        else -> LazyColumn(Modifier.fillMaxSize().background(Color.Black), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { Destaque(tipo, ::abrir, topo) }
+        else -> Column(Modifier.fillMaxSize().background(Color.Black)) {
+        if (com.aurora.music.ui.Tv.active) SofaTv()
+        LazyColumn(Modifier.fillMaxSize().background(Color.Black), contentPadding = PaddingValues(bottom = 24.dp)) {
+            item { if (com.aurora.music.ui.Tv.active) topo() else Destaque(tipo, ::abrir, topo) }
             if (error.isNotEmpty() && AddonStore.addons.isEmpty()) item { Text(error, color = Sp.Dim, modifier = Modifier.padding(16.dp)) }
             item { Continuar(tipo) { p, tocar -> resume = p; autoStart = tocar; open = p.meta } }
             val lista = LibraryStore.saved.filter { tipo.isEmpty() || it.type == tipo }
@@ -321,6 +334,7 @@ fun AddonsScreen() {
                 LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(lista) { m -> Poster(m) { abrir(m, false) } } }
             }
             item { com.aurora.music.ui.FileiraTrailers(tipo) { abrir(it, false) } }
+            item { ParaVoce(tipo) { abrir(it, false) } }
             item { Top10(tipo) { abrir(it, false) } }
             Gostos.ultimo?.takeIf { tipo.isEmpty() || it.type == tipo }?.let { u ->
                 item { Semelhantes(u, "Porque você curtiu ${u.name}") { abrir(it, false) } }
@@ -329,10 +343,22 @@ fun AddonsScreen() {
                 items(a.catalogs.filter { (tipo.isEmpty() || it.type == tipo) && !it.needsExtra && AddonStore.key(a, it) !in AddonStore.hidden }) { c -> CatalogRow(a, c, "") { abrir(it, false) } }
             }
         }
+        }
     }
 }
 
 /** Fileira com títulos do mesmo gênero. */
+@Composable
+private fun ParaVoce(tipo: String, onOpen: (Meta) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val r by produceState("" to emptyList<Meta>(), tipo, AddonStore.addons.size) { value = paraVoce(context, tipo) }
+    if (r.second.isEmpty()) return
+    Column {
+        TituloFileira("Para você: ${r.first}")
+        LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(r.second) { x -> Poster(x) { onOpen(x) } } }
+    }
+}
+
 @Composable
 private fun Semelhantes(m: Meta, titulo: String, onOpen: (Meta) -> Unit) {
     val list by produceState(emptyList<Meta>(), m.id, AddonStore.addons.size) {
@@ -656,6 +682,16 @@ private fun Settings(onBack: () -> Unit) {
             }
             Spacer(Modifier.height(10.dp))
             OChip("Próximo episódio automático", AddonStore.autoNext) { AddonStore.chooseAutoNext(!AddonStore.autoNext) }
+            if (AddonStore.autoNext) {
+                Text("Contagem antes do próximo", color = Sp.Dim)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(5, 8, 15).forEach { v -> OChip("$v s", AddonStore.espera == v) { AddonStore.chooseEspera(v) } }
+                }
+                Text("Perguntar se ainda está assistindo", color = Sp.Dim)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(3 to "Após 3", 5 to "Após 5", 0 to "Nunca").forEach { (v, l) -> OChip(l, AddonStore.perguntar == v) { AddonStore.choosePerguntar(v) } }
+                }
+            }
             OChip("Buffer grande (internet instável)", AddonStore.bigBuffer) { AddonStore.chooseBigBuffer(!AddonStore.bigBuffer) }
             OChip("Tocar a primeira fonte sozinho", AddonStore.autoPlay) { AddonStore.chooseAutoPlay(!AddonStore.autoPlay) }
         }

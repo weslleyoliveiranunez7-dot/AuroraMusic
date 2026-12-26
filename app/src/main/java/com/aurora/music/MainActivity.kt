@@ -116,6 +116,10 @@ class MainActivity : ComponentActivity() {
             if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        LaunchedEffect(state.mediaId, state.repeat, com.aurora.music.playback.ExtraSettings.continuar) {
+            controller.completarFila(lib.tracks)
+        }
+
         // TV box: nunca pede pasta, abre direto no modo online
         if (false) {
             FolderSetupScreen(onPick = { folderPicker.launch(null) }, onSkip = { OnlineSettings.setSkipFolder(true) })

@@ -81,7 +81,7 @@ class FestaServer(context: Context, private val tracks: List<Track>, private val
 
     private fun busca(text: String): String {
         val a = JSONArray()
-        tracks.withIndex().filter { text.lowercase() in it.value.searchKey }.take(40).forEach { (i, t) ->
+        tracks.withIndex().filter { text.isBlank() || com.aurora.music.library.combina(it.value.searchKey, text) }.take(40).forEach { (i, t) ->
             a.put(JSONObject().put("i", i).put("t", t.title).put("a", t.artist.orEmpty()))
         }
         return a.toString()

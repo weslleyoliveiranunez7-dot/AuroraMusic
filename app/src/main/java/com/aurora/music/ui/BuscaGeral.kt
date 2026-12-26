@@ -86,7 +86,9 @@ fun BuscaGeral(
         }
     }
 
-    val music = if (mine) favorites else if (q.length < 2) emptyList() else tracks.filter { it.searchKey.contains(q.lowercase()) }.take(20)
+    val locais = if (q.length < 2) emptyList() else tracks.filter { com.aurora.music.library.combina(it.searchKey, q) }.take(20)
+    val (online, buscando) = buscaOnline(if (mine) "" else q)
+    val music = if (mine) favorites else juntar(locais, online)
     val films = if (mine) LibraryStore.saved else videos
     val tv = if (mine) Favs.list.filter { !it.game } else channels.map { Fav(false, it.name, it.url.orEmpty()) }
     val games = if (mine) Favs.list.filter { it.game } else if (q.length < 2) emptyList()
@@ -105,7 +107,7 @@ fun BuscaGeral(
         }
         carregando = false
     }
-    val colunas = (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp / 124).coerceAtLeast(3)
+    val colunas = ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - if (Tv.active && !mine) 280 else 0) / 124).coerceAtLeast(3)
     val nada = music.isEmpty() && films.isEmpty() && tv.isEmpty() && games.isEmpty()
 
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
@@ -114,7 +116,7 @@ fun BuscaGeral(
                 Text(if (mine) "Minha lista" else "Buscar", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                 TextButton(modifier = Modifier.tvFocus(), onClick = onClose) { Text("✕", color = Color.White, fontSize = 20.sp) }
             }
-            if (!mine) OutlinedTextField(
+            if (!mine && !Tv.active) OutlinedTextField(
                 typed, { typed = it }, Modifier.fillMaxWidth(), singleLine = true,
                 placeholder = { Text("Música, filme, série, canal ou jogo", color = Color(0xFF999999)) },
                 leadingIcon = { Text("🔍") },
@@ -127,6 +129,8 @@ fun BuscaGeral(
                 ),
             )
             if (mine && nada) Text("Vazio. Curta músicas, salve filmes e marque canais e jogos com a estrela na busca.", color = Color.Gray)
+            Row(Modifier.weight(1f)) {
+            if (!mine && Tv.active) TecladoTv(typed, { typed = it }, 6, Modifier.width(280.dp).padding(end = 16.dp))
             LazyColumn(Modifier.weight(1f)) {
                 if (!mine && q.length < 2) {
                     item { Head("Em alta") }
@@ -139,7 +143,8 @@ fun BuscaGeral(
                             Line(m.name) { onVideo(m); onClose() }
                         }
                     }
-                } else if (!mine && nada) item { Text("Nada encontrado para \"$q\" ainda.", color = Color.Gray, modifier = Modifier.padding(top = 16.dp)) }
+                } else if (!mine && nada && buscando) item { Text("Procurando…", color = Color.Gray, modifier = Modifier.padding(top = 16.dp)) }
+                else if (!mine && nada) item { Text("Nada encontrado para \"$q\" ainda.", color = Color.Gray, modifier = Modifier.padding(top = 16.dp)) }
                 if (films.isNotEmpty()) item { Head("Filmes e séries") }
                 items(films.chunked(colunas)) { linha ->
                     Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -152,12 +157,14 @@ fun BuscaGeral(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         TrackArtwork(t, 52.dp, 4.dp)
                         Line(t.title) { onPlay(music, music.indexOf(t)); onClose() }
+                        SeloLocal(t)
                     }
                 }
                 if (tv.isNotEmpty()) item { Head("Canais") }
                 items(tv) { f -> Row { Line(f.name, f) { onChannel(f.name, f.url); onClose() } } }
                 if (games.isNotEmpty()) item { Head("Jogos") }
                 items(games) { f -> Row { Line(f.name, f) { poki = f.url } } }
+            }
             }
         }
         poki?.let { PokiPlayer(it, false) { poki = null } }

@@ -58,8 +58,9 @@ fun PokiRow(kids: Boolean, query: String = "") {
 private fun Tile(name: String, face: String, color: Long, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Column(
-        Modifier.size(128.dp, 128.dp).clip(RoundedCornerShape(10.dp)).background(Color(color))
-            .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(10.dp))
+        Modifier.size(136.dp, 136.dp).clip(RoundedCornerShape(20.dp))
+            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(color), androidx.compose.ui.graphics.lerp(Color(color), Color.Black, .55f))))
+            .border(if (focused) 2.dp else 0.dp, if (focused) Color.White else Color.Transparent, RoundedCornerShape(20.dp))
             .onFocusChanged { focused = it.isFocused }.clickable(onClick = onClick).padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
@@ -74,6 +75,9 @@ private fun Tile(name: String, face: String, color: Long, onClick: () -> Unit) {
 internal fun PokiPlayer(start: String, kids: Boolean, onClose: () -> Unit) {
     var web by remember { mutableStateOf<WebView?>(null) }
     var botoes by remember { mutableStateOf(false) }
+    var carregado by remember { mutableIntStateOf(0) }
+    var falhou by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     fun back() { val w = web; if (!kids && w != null && w.canGoBack()) w.goBack() else onClose() }
     Dialog(::back, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         BackHandler { back() }
@@ -92,7 +96,9 @@ internal fun PokiPlayer(start: String, kids: Boolean, onClose: () -> Unit) {
                     // muitos jogos recusam o WebView: apresenta como Chrome
                     settings.userAgentString = settings.userAgentString.replace("; wv", "").replace("Version/4.0 ", "")
                     android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webChromeClient = android.webkit.WebChromeClient()
+                    webChromeClient = object : android.webkit.WebChromeClient() {
+                        override fun onProgressChanged(view: WebView, newProgress: Int) { carregado = newProgress }
+                    }
                     isFocusableInTouchMode = true
                     requestFocus()
                     webViewClient = object : WebViewClient() {
@@ -100,8 +106,18 @@ internal fun PokiPlayer(start: String, kids: Boolean, onClose: () -> Unit) {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                             if (!request.isForMainFrame) return false
                             val u = request.url
-                            val poki = u.scheme == "https" && (u.host == "poki.com" || u.host?.endsWith(".poki.com") == true)
+                            val poki = u.scheme == "https" && listOf("poki.com", "poki.com.br").any { u.host == it || u.host?.endsWith(".$it") == true }
                             return !poki || (kids && u.path?.trimEnd('/') != android.net.Uri.parse(start).path)
+                        }
+                        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: android.webkit.WebResourceError) {
+                            if (request.isForMainFrame) falhou = true
+                        }
+                        // o jogo estourou a memória: fecha o jogo em vez de derrubar o app
+                        override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                            android.widget.Toast.makeText(view.context, "O jogo pesou demais para este aparelho.", android.widget.Toast.LENGTH_LONG).show()
+                            web = null
+                            onClose()
+                            return true
                         }
                         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
                             // o site troca de página sem recarregar: no Kids, volta ao jogo
@@ -112,8 +128,19 @@ internal fun PokiPlayer(start: String, kids: Boolean, onClose: () -> Unit) {
                     web = this
                 }
             }, onRelease = { it.destroy() })
+            if (carregado < 100 && !falhou) androidx.compose.material3.LinearProgressIndicator(
+                progress = { carregado / 100f }, modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color(0xFFE50914),
+            )
+            if (falhou) Column(Modifier.fillMaxSize().background(Color.Black), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Text("O jogo não abriu. Confira a internet.", color = Color.White)
+                TextButton(onClick = { falhou = false; web?.reload() }) { Text("Tentar de novo") }
+            }
             if (botoes) ControlesNaTela(web)
             com.aurora.music.ui.BotoesSumidos(Modifier.align(Alignment.TopEnd)) {
+                TextButton(onClick = { falhou = false; web?.reload() }) { Text("↻", color = Color.White, fontSize = 18.sp) }
+                if (!kids) TextButton(onClick = {
+                    runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(web?.url ?: start))) }
+                }) { Text("Navegador", color = Color.White) }
                 TextButton(onClick = { botoes = !botoes }) { Text("🎮", color = Color.White) }
                 TextButton(onClick = onClose) { Text("✕", color = Color.White, fontSize = 18.sp) }
             }

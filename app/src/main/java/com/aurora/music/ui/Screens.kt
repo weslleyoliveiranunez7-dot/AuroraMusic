@@ -1,5 +1,6 @@
 package com.aurora.music.ui
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -89,7 +90,7 @@ fun SearchScreen(
     artists: List<String>,
     currentMediaId: String?,
     favorites: Set<Long>,
-    onPlay: (Int) -> Unit,
+    onPlay: (List<Track>, Int) -> Unit,
     onFavorite: (Track) -> Unit,
     onMore: (Track) -> Unit,
 ) {
@@ -120,6 +121,8 @@ fun SearchScreen(
                         .clickable { area = i }.padding(horizontal = 14.dp, vertical = 7.dp))
             }
         }
+        val (online, buscando) = buscaOnline(if (area == 0) query.trim() else "")
+        val tudo = juntar(results, online)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 area == 1 -> com.aurora.music.ui.addons.VideoResults(query.trim())
@@ -143,8 +146,8 @@ fun SearchScreen(
                         ) { Text(a, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                     }
                 }
-                results.isEmpty() -> EmptyMessage("Nada encontrado para \"$query\".")
-                else -> LibraryList(results, currentMediaId, favorites, onPlay, onFavorite, onMore)
+                tudo.isEmpty() -> EmptyMessage(if (buscando) "Procurando…" else "Nada encontrado para \"$query\".")
+                else -> LibraryList(tudo, currentMediaId, favorites, { onPlay(tudo, it) }, onFavorite, onMore)
             }
         }
     }
@@ -198,6 +201,12 @@ fun LibraryScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) { chipLabels.forEachIndexed { i, l -> Chip(l, i == chip) { onChip(i) } } }
         }
+        val salvas by com.aurora.music.online.OnlineStore.entries.collectAsState()
+        val lista = remember(tracks, salvas, chip, openPlaylist, openSmart) {
+            if (chip != 0 || openPlaylist != null || openSmart != null) tracks
+            else juntar(tracks, salvas.values.filter { it.downloaded || it.at > 0 }.sortedByDescending { it.at }
+                .map { com.aurora.music.online.OnlineStore.toTrack(it.t) })
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             when {
                 openPlaylist == null && chip == 2 ->
@@ -208,7 +217,7 @@ fun LibraryScreen(
                     if (smart.isEmpty()) EmptyMessage("As playlists inteligentes aparecem aqui conforme você ouve suas músicas.")
                     else SmartPlaylistList(smart, onOpen = { onOpenSmart(it) })
 
-                tracks.isEmpty() -> EmptyMessage(
+                lista.isEmpty() -> EmptyMessage(
                     when {
                         openSmart != null -> "Nada nesta playlist por enquanto."
                         openPlaylist != null -> "Playlist vazia. Use ⋮ em uma música para adicionar."
@@ -219,13 +228,13 @@ fun LibraryScreen(
                 )
 
                 else -> LibraryList(
-                    tracks, currentMediaId, favorites, { onPlay(tracks, it) }, onFavorite, onMore,
+                    lista, currentMediaId, favorites, { onPlay(lista, it) }, onFavorite, onMore,
                     header = {
                         Column {
                             if (openSmart != null) {
                                 Text(openSmart.description, color = Sp.Dim, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
                             }
-                            PlayHeader(tracks.size, { onPlay(tracks, 0) }, { onPlay(tracks.shuffled(), 0) })
+                            PlayHeader(lista.size, { onPlay(lista, 0) }, { onPlay(lista.shuffled(), 0) })
                         }
                     },
                 )

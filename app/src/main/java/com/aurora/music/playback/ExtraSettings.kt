@@ -14,6 +14,10 @@ object ExtraSettings {
     private val loopAState = mutableStateOf(-1L)
     private val loopBState = mutableStateOf(-1L)
 
+    private val continuarState = mutableStateOf(false)
+    /** Fim da fila: seguir com músicas parecidas. */
+    val continuar: Boolean get() = continuarState.value
+    fun setContinuar(v: Boolean) { continuarState.value = v; prefs?.edit()?.putBoolean("continuar", v)?.apply() }
     val speed: Float get() = speedState.value
     val pitch: Float get() = pitchState.value
     val pauseAtEnd: Boolean get() = pauseState.value
@@ -23,6 +27,7 @@ object ExtraSettings {
     fun init(context: Context) {
         val p = context.applicationContext.getSharedPreferences("extra_playback", Context.MODE_PRIVATE)
         prefs = p
+        continuarState.value = p.getBoolean("continuar", false)
         speedState.value = p.getFloat("speed", 1f).coerceIn(0.5f, 2f)
         pitchState.value = p.getFloat("pitch", 1f).coerceIn(0.7f, 1.3f)
     }

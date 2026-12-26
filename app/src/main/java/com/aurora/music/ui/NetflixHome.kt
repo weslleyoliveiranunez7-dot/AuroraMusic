@@ -1,5 +1,6 @@
 package com.aurora.music.ui
 
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -46,7 +47,7 @@ import kotlinx.coroutines.launch
 // capas maiores na TV, vista de longe
 private val POSTER_W get() = if (Tv.active) 144.dp else 112.dp
 private val ROW_H get() = if (Tv.active) 216.dp else 168.dp
-private val SHAPE = RoundedCornerShape(6.dp)
+private val SHAPE = RoundedCornerShape(12.dp)
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -63,6 +64,7 @@ fun HomeScreen(
     onMyList: () -> Unit = {},
     onVoice: (String) -> Unit = {},
     onOpenPlayer: () -> Unit = {},
+    onMenu: () -> Unit = {},
 ) {
     var aba by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) } // 0 tudo, 1 música, 2 jogos, 3 desejos, 4 meu panda
     val largo = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
@@ -89,7 +91,7 @@ fun HomeScreen(
 
     val prefs = remember { contexto.getSharedPreferences("inicio", 0) }
     var ordem by remember {
-        val salva = prefs.getString("ordem", null)?.split("|").orEmpty().filter { it in FILEIRAS }
+        val salva = prefs.getString("ordem2", null)?.split("|").orEmpty().filter { it in FILEIRAS }
         mutableStateOf(salva + FILEIRAS.filter { it !in salva })
     }
     var organizar by remember { mutableStateOf(false) }
@@ -113,6 +115,7 @@ fun HomeScreen(
                 VoiceButton(onVoice)
                 IconButton(onClick = onSearch, modifier = Modifier.tvFocus()) { Icon(Icons.Rounded.Search, "Buscar em tudo", tint = Color.White) }
                 IconButton(onClick = onNotifications, modifier = Modifier.tvFocus().padding(end = 6.dp)) { Icon(Icons.Rounded.Notifications, "Notificações", tint = Color.White) }
+                IconButton(onClick = onMenu, modifier = Modifier.tvFocus().padding(end = 6.dp)) { Icon(Icons.Rounded.Menu, "Menu", tint = Color.White) }
             }
                 }
             }
@@ -152,24 +155,15 @@ fun HomeScreen(
                     Text("📻  Rádio de ${ultima.artist}", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            "Jogos" -> if (aba == 0 || aba == 2) {
-                item { AreaFutebol() }
-                item { ProximosJogos() }
+            "Jogos" -> if (aba == 2) {
                 item { com.aurora.music.ui.cloud.PokiRow(false) }
                 if (com.aurora.music.ui.cloud.XboxAccount.connected) item { com.aurora.music.ui.cloud.GamesShelf() }
-            item {
-                Box(
-                    Modifier.padding(16.dp, 16.dp, 16.dp, 0.dp).fillMaxWidth().height(64.dp).tvFocus(10).clip(RoundedCornerShape(10.dp))
-                        .background(Brush.horizontalGradient(listOf(Color(0xFFB20710), Color(0xFF2A0306))))
-                        .clickable { FlashGames.open = true }.padding(20.dp),
-                    contentAlignment = Alignment.CenterStart,
-                ) { Text("Jogos Flash", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black) }
-            }
             }
             "Desejos" -> if (aba == 0 || aba == 3) item { ListaDesejos() }
             "Músicas" -> if (aba <= 1) {
         if (aba == 0) item { InicioTudo(recent, tracks, onPlay) }
         item { topSection() }
+        item { Sugestoes(ultima, onPlay) }
         if (added.isNotEmpty()) item { Shelf("Adicionadas há pouco", added, com.aurora.music.R.drawable.selo_novo, onPlay) }
         if (smart.isNotEmpty()) item {
             Title("Feitas para você")
@@ -198,7 +192,7 @@ fun HomeScreen(
             androidx.compose.material3.TextButton(onClick = { organizar = true }, modifier = Modifier.padding(16.dp).tvFocus()) { Text("Organizar o início", color = Color.White) }
             if (organizar) Organizar(ordem, { organizar = false }) {
                 ordem = it
-                prefs.edit().putString("ordem", it.joinToString("|")).apply()
+                prefs.edit().putString("ordem2", it.joinToString("|")).apply()
             }
         }
         item { MascoteAviso(Humor.DORMINDO, "Você chegou ao fim.", Modifier.padding(top = 16.dp)) }
@@ -438,7 +432,7 @@ private fun ContinueRow(recent: List<Track>, onPlay: (List<Track>, Int) -> Unit,
     poki?.let { PokiPlayer(it, false) { poki = null } }
 }
 
-private val FILEIRAS = listOf("Continuar", "Top", "Porque você ouviu", "Rádio do artista", "Jogos", "Desejos", "Músicas")
+private val FILEIRAS = listOf("Continuar", "Músicas", "Top", "Porque você ouviu", "Rádio do artista", "Desejos", "Jogos")
 
 /** Uma frase do panda para cada hora do dia; sorteia outra cada vez que o início abre. */
 private fun saudacao() = saudacaoSazonal() ?: when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {
@@ -484,4 +478,22 @@ private fun InicioTudo(recent: List<Track>, tracks: List<Track>, onPlay: (List<T
         if (online.isNotEmpty()) Shelf("Últimas ouvidas online", online, onPlay = onPlay)
         if (local.isNotEmpty()) Shelf("No aparelho (SnapTube e locais)", local, onPlay = onPlay)
     }
+}
+
+/** Músicas parecidas com a última ouvida, buscadas online. */
+@Composable
+private fun Sugestoes(ultima: Track?, onPlay: (List<Track>, Int) -> Unit) {
+    var lista by remember { mutableStateOf<List<Track>>(emptyList()) }
+    val base = ultima?.let { it.artist ?: it.title }
+    LaunchedEffect(base) {
+        if (base == null) return@LaunchedEffect
+        lista = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val achadas = runCatching { com.aurora.music.online.YouTube.search(base) }.getOrNull().orEmpty()
+                .filter { !it.title.equals(ultima.title, ignoreCase = true) }.take(12)
+            com.aurora.music.online.OnlineStore.register(achadas)
+            achadas.forEach { com.aurora.music.online.OnlineStore.ensureThumb(it.id, false) }
+            achadas.map { com.aurora.music.online.OnlineStore.toTrack(it) }
+        }
+    }
+    if (lista.isNotEmpty()) Shelf("Sugestões para você", lista, onPlay = onPlay)
 }

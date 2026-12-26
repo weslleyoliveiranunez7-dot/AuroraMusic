@@ -39,17 +39,18 @@ fun MenuPanda(secoes: List<Pair<String, List<ItemMenu>>>, onClose: () -> Unit) {
                     Text("Menu", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                     IconButton(onClose, Modifier.tvFocus()) { Icon(Icons.Rounded.Close, "Fechar", tint = Color.White) }
                 }
-                secoes.forEach { (titulo, itens) ->
+                secoes.forEachIndexed { n, (titulo, itens) ->
+                    val cor = listOf(Color(0xFFE50914), Color(0xFF3B82F6), Color(0xFF22C55E), Color(0xFFF59E0B), Color(0xFFA78BFA))[n % 5]
                     Text(titulo, color = Color(0xFF8E8E98), fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
                     itens.chunked(colunas).forEach { linha ->
                         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             linha.forEach { item ->
                                 Column(
-                                    Modifier.weight(1f).height(88.dp).tvFocus(16).clip(RoundedCornerShape(16.dp)).background(Color(0xFF16161C))
+                                    Modifier.weight(1f).height(96.dp).tvFocus(16).clip(RoundedCornerShape(16.dp)).background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF1E1E26), Color(0xFF121217))))
                                         .clickable { onClose(); item.abrir() }.padding(6.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                                 ) {
-                                    Icon(item.icone, null, tint = Color.White, modifier = Modifier.size(26.dp))
+                                    Icon(item.icone, null, tint = cor, modifier = Modifier.clip(RoundedCornerShape(50)).background(cor.copy(alpha = .16f)).padding(8.dp).size(24.dp))
                                     Text(item.nome, color = Color.White, fontSize = 12.sp, lineHeight = 14.sp, textAlign = TextAlign.Center, maxLines = 2,
                                         modifier = Modifier.padding(top = 6.dp))
                                 }
