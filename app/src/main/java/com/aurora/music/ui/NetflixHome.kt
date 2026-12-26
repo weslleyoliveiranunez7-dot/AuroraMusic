@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -54,7 +54,7 @@ fun HomeScreen(
     tracks: List<Track>,
     recent: List<Track>,
     onPlay: (List<Track>, Int) -> Unit,
-    onSettings: () -> Unit,
+    onNotifications: () -> Unit,
     smart: List<SmartPlaylist> = emptyList(),
     onOpenSmart: (SmartPlaylist) -> Unit = {},
     topSection: @Composable () -> Unit = {},
@@ -110,11 +110,9 @@ fun HomeScreen(
                     38.dp, Modifier.padding(start = 16.dp).clickable { carinho = true },
                 )
                 Text(remember { saudacao() }, color = Color.White, fontSize = 15.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 6.dp))
-                val ctx = androidx.compose.ui.platform.LocalContext.current
                 VoiceButton(onVoice)
                 IconButton(onClick = onSearch, modifier = Modifier.tvFocus()) { Icon(Icons.Rounded.Search, "Buscar em tudo", tint = Color.White) }
-                                Avatar(ProfileUi.avatar(ctx, com.aurora.music.ui.addons.Profiles.current), 32) { ProfileUi.open = true }
-                IconButton(onClick = onSettings, modifier = Modifier.tvFocus()) { Icon(Icons.Rounded.Settings, "Ajustes", tint = Color.White) }
+                IconButton(onClick = onNotifications, modifier = Modifier.tvFocus().padding(end = 6.dp)) { Icon(Icons.Rounded.Notifications, "Notificações", tint = Color.White) }
             }
                 }
             }

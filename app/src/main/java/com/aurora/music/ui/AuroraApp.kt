@@ -45,6 +45,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material.icons.rounded.Podcasts
+import androidx.compose.material.icons.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.DataSaverOn
+import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.Casino
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Bedtime
@@ -153,6 +169,7 @@ fun AuroraApp(
     var showAmbientSettings by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     var cloudOpen by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     val appCtx = androidx.compose.ui.platform.LocalContext.current
     remember { com.aurora.music.ui.cloud.XboxAccount.init(appCtx) }
     var lastVideo by rememberSaveable { mutableIntStateOf(4) }
@@ -326,7 +343,7 @@ fun AuroraApp(
     Box(Modifier.fillMaxSize().background(Sp.Bg)) {
         run {
             Row(Modifier.fillMaxSize()) {
-            if (isTv) TvRail(tabs.map { it.label to it.icon }, groupOf(tab)) { openGroup(it) }
+            if (isTv) TvRail(tabs.map { it.label to it.icon } + ("Mais" to Icons.Rounded.MoreHoriz), groupOf(tab)) { if (it == tabs.size) menu = true else openGroup(it) }
             Column(Modifier.weight(1f).fillMaxSize()) {
                 val group = groupOf(tab)
                 val subBar = !showTop && (group == 1 || group == 3)
@@ -337,23 +354,10 @@ fun AuroraApp(
                     if (group == 1) {
                         OChip("YouTube", tab == 4) { tab = 4 }
                         OChip("Filmes e TV", tab == 5) { tab = 5 }
-                        OChip("Canal 24h", false) { channel24 = true }
-                        OChip("Escolhe pra mim", false) { choosing = true }
-                        OChip("Kids", false) { ProfileUi.area = "kids" }
-                        OChip("Anime", false) { ProfileUi.area = "anime" }
                     } else {
-                        OChip("Biblioteca", tab == 2 && chip != 1 && chip != 3) { chip = 0; openPlaylistId = null; openSmartId = null; tab = 2 }
+                        OChip("Biblioteca", tab == 2) { chip = 0; openPlaylistId = null; openSmartId = null; tab = 2 }
                         OChip("Buscar", tab == 1) { tab = 1 }
                         OChip("Online", tab == 3) { tab = 3 }
-                        OChip("Minha rádio 24h", false) { myRadio() }
-                        OChip("Rádio", false) { openRadio() }
-                        OChip("Modo Festa", false) { party = true }
-                        OChip("Ouvir junto", Junto.code.isNotEmpty()) { together = true }
-                        OChip("Retrospectiva", false) { retro = true }
-                        OChip("Curtidas", tab == 2 && chip == 1) { chip = 1; openPlaylistId = null; openSmartId = null; tab = 2 }
-                        OChip("Histórico", tab == 2 && chip == 3) { chip = 3; openPlaylistId = null; openSmartId = null; tab = 2 }
-                        OChip("Importar playlist", false) { ImportarPlaylist.aberto = true }
-                        OChip("DJ Studio", false) { com.aurora.music.ui.dj.DjStudio.aberto = true }
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().then(if (subBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier).entrada(tab)) {
@@ -368,7 +372,7 @@ fun AuroraApp(
                             tracks = tracks,
                             recent = recent,
                             onPlay = onPlayQueue,
-                            onSettings = { showSettings = true },
+                            onNotifications = { tab = 7 },
                             smart = smart,
                             onOpenSmart = { chip = 4; openPlaylistId = null; openSmartId = it.id; tab = 2 },
                             onSearch = { finder = 1 },
@@ -459,7 +463,7 @@ fun AuroraApp(
                         onFavorite = { currentTrack?.let { toggleFavorite(it) } },
                     )
                 }
-                if (!isTv) BottomNav(tabs, groupOf(tab)) { openGroup(it) }
+                if (!isTv) BottomNav(tabs.take(4), groupOf(tab), onMore = { menu = true }) { openGroup(it) }
             }
             }
         }
@@ -527,6 +531,36 @@ fun AuroraApp(
     }
 
     UpdatePrompt()
+    if (menu) {
+        fun lista(c: Int) { chip = c; openPlaylistId = null; openSmartId = null; showTop = false; tab = 2 }
+        MenuPanda(
+            listOf(
+                "Música" to listOf(
+                    ItemMenu("Minha rádio 24h", Icons.Rounded.Podcasts) { myRadio() },
+                    ItemMenu("Rádio", Icons.Rounded.Radio) { openRadio() },
+                    ItemMenu("Curtidas", Icons.Rounded.Favorite) { lista(1) },
+                    ItemMenu("Histórico", Icons.Rounded.History) { lista(3) },
+                    ItemMenu("Importar playlist", Icons.Rounded.PlaylistAdd) { ImportarPlaylist.aberto = true },
+                    ItemMenu("DJ Studio", Icons.Rounded.Album) { com.aurora.music.ui.dj.DjStudio.aberto = true },
+                ),
+                "Vídeos" to listOf(
+                    ItemMenu("Canal 24h", Icons.Rounded.Tv) { channel24 = true },
+                    ItemMenu("Escolhe pra mim", Icons.Rounded.Casino) { choosing = true },
+                    ItemMenu("Kids", Icons.Rounded.ChildCare) { ProfileUi.area = "kids" },
+                    ItemMenu("Anime", Icons.Rounded.Animation) { ProfileUi.area = "anime" },
+                ),
+                "Com a galera" to listOf(
+                    ItemMenu("Modo Festa", Icons.Rounded.Celebration) { party = true },
+                    ItemMenu("Ouvir junto", Icons.Rounded.Headphones) { together = true },
+                    ItemMenu("Retrospectiva", Icons.Rounded.AutoAwesome) { retro = true },
+                ),
+                "App" to listOf(
+                    ItemMenu("Notificações", Icons.Rounded.Notifications) { showTop = false; tab = 7 },
+                    ItemMenu("Ajustes", Icons.Rounded.Settings) { showSettings = true },
+                ),
+            ),
+        ) { menu = false }
+    }
     if (choosing) Escolhe(
         onPick = { choosing = false; PendingResume.item = com.aurora.music.ui.addons.Progress(it, "", "", 0, 0); showIptv = false; tab = 5 },
         onClose = { choosing = false },
@@ -673,27 +707,28 @@ fun AuroraApp(
 }
 
 @Composable
-private fun BottomNav(items: List<NavTab>, selected: Int, onSelect: (Int) -> Unit) {
-    val forma = RoundedCornerShape(32.dp)
+private fun BottomNav(items: List<NavTab>, selected: Int, onMore: () -> Unit, onSelect: (Int) -> Unit) {
+    val fundoBarra = Color(0xF21C1C22)
     Row(
-        Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
-            .clip(forma).background(Color(0xF216161C))
-            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .22f), Color.White.copy(alpha = .04f))), forma)
-            .padding(6.dp),
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 6.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        items.forEachIndexed { i, t ->
-            val ativo = i == selected
-            val color = if (ativo) Color.White else Color(0xFF8E8E98)
-            val fundo by androidx.compose.animation.animateColorAsState(if (ativo) Color.White.copy(alpha = .14f) else Color.Transparent, label = "aba")
-            Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(fundo)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }.padding(vertical = 7.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Icon(t.icon, t.label, tint = color, modifier = Modifier.size(22.dp))
-                Text(t.label, color = color, fontSize = 10.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Row(Modifier.clip(CircleShape).background(fundoBarra).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items.forEachIndexed { i, t ->
+                val ativo = i == selected
+                val fundo by androidx.compose.animation.animateColorAsState(if (ativo) Color.White.copy(alpha = .14f) else Color.Transparent, label = "aba")
+                Box(
+                    Modifier.size(52.dp).clip(CircleShape).background(fundo)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
+                    contentAlignment = Alignment.Center,
+                ) { Icon(t.icon, t.label, tint = if (ativo) Color.White else Color(0xFF8E8E98), modifier = Modifier.size(26.dp)) }
             }
         }
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(fundoBarra).clickable(onClick = onMore),
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Rounded.MoreHoriz, "Menu", tint = Color.White, modifier = Modifier.size(26.dp)) }
     }
 }
 
@@ -737,64 +772,73 @@ private fun SettingsDialog(
         onDismissRequest = onDismiss,
         title = { com.aurora.music.ui.Escurecer(); Text("Ajustes") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "Pasta: ${lib.folderName ?: "-"} • ${lib.tracks.size} músicas" +
-                        if (lib.scanning) " (lendo ${lib.done}/${lib.total})" else "",
-                    color = Sp.Dim, fontSize = 13.sp,
-                )
-                Spacer(Modifier.height(8.dp))
-                SettingRow("Reescanear pasta", Icons.Rounded.Refresh) { onDismiss(); onRescan() }
-                SettingRow("Trocar pasta", Icons.Rounded.FolderOpen) { onDismiss(); onPickFolder() }
-                SettingRow("Tela de descanso", Icons.Rounded.AutoAwesome) { onDismiss(); onAmbient() }
-                Text("Cor do app", color = Sp.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    com.aurora.music.ui.theme.AppAppearance.accents.forEachIndexed { i, (_, c) ->
-                        Box(
-                            Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(c)
-                                .border(
-                                    if (com.aurora.music.ui.theme.AppAppearance.accentIdx == i) 3.dp else 0.dp,
-                                    Color.White,
-                                    CircleShape,
-                                )
-                                .clickable { com.aurora.music.ui.theme.AppAppearance.setAccent(i) },
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Grupo("Biblioteca") {
+                    Text(
+                        "Pasta: ${lib.folderName ?: "-"} • ${lib.tracks.size} músicas" +
+                            if (lib.scanning) " (lendo ${lib.done}/${lib.total})" else "",
+                        color = Sp.Dim, fontSize = 13.sp,
+                    )
+                    SettingRow("Reescanear pasta", Icons.Rounded.Refresh) { onDismiss(); onRescan() }
+                    SettingRow("Trocar pasta", Icons.Rounded.FolderOpen) { onDismiss(); onPickFolder() }
+                    SettingRow("Estatísticas", Icons.Rounded.BarChart) { onDismiss(); onStats() }
+                }
+                Grupo("Som e reprodução") {
+                    SettingRow("Equalizador", Icons.Rounded.Equalizer) { onDismiss(); onEqualizer() }
+                    SettingRow("Fila de reprodução", Icons.Rounded.QueueMusic) { showQueue = true }
+                    SettingRow("Velocidade e ferramentas", Icons.Rounded.Speed) { showTools = true }
+                    SettingRow("Temporizador de sono", Icons.Rounded.Bedtime) { onDismiss(); onSleep() }
+                }
+                Grupo("Aparência") {
+                    Text("Cor do app", color = Sp.Dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        com.aurora.music.ui.theme.AppAppearance.accents.forEachIndexed { i, (_, c) ->
+                            Box(
+                                Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(c)
+                                    .border(
+                                        if (com.aurora.music.ui.theme.AppAppearance.accentIdx == i) 3.dp else 0.dp,
+                                        Color.White,
+                                        CircleShape,
+                                    )
+                                    .clickable { com.aurora.music.ui.theme.AppAppearance.setAccent(i) },
+                            )
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Fundo preto (AMOLED)", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(
+                            checked = com.aurora.music.ui.theme.AppAppearance.amoled,
+                            onCheckedChange = { com.aurora.music.ui.theme.AppAppearance.setAmoled(it) },
                         )
                     }
+                    SettingRow("Tela de descanso", Icons.Rounded.AutoAwesome) { onDismiss(); onAmbient() }
+                    SettingRow("Restaurar visual padrão", Icons.Rounded.Refresh) {
+                        com.aurora.music.ui.theme.AppAppearance.setAccent(0)
+                        com.aurora.music.ui.theme.AppAppearance.setAmoled(false)
+                        com.aurora.music.ambient.AmbientSettings.setWallpaper(com.aurora.music.ambient.AmbientWallpaper.COVER)
+                        com.aurora.music.ambient.AmbientSettings.setAccent(0)
+                        com.aurora.music.ambient.AmbientSettings.setDim(0.35f)
+                        com.aurora.music.ambient.AmbientSettings.setClockScale(1f)
+                        com.aurora.music.ambient.AmbientSettings.setParticles(true)
+                        android.widget.Toast.makeText(ctx, "Visual restaurado", android.widget.Toast.LENGTH_SHORT).show()
+                    }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Fundo preto (AMOLED)", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    androidx.compose.material3.Switch(
-                        checked = com.aurora.music.ui.theme.AppAppearance.amoled,
-                        onCheckedChange = { com.aurora.music.ui.theme.AppAppearance.setAmoled(it) },
-                    )
+                Grupo("Desempenho e TV") {
+                    SettingRow("Modo TV (controle remoto): ${Tv.label()}", Icons.Rounded.Tv) { Tv.cycle(ctx) }
+                    var lastOn by remember { mutableStateOf(LastChannel.autoOpen(ctx)) }
+                    SettingRow("Abrir no último canal: " + if (lastOn) "Ligado" else "Desligado", Icons.Rounded.Movie) { LastChannel.toggle(ctx); lastOn = !lastOn }
+                    SettingRow("Modo leve (TV antiga): " + com.aurora.music.Leve.label(), Icons.Rounded.Speed) { com.aurora.music.Leve.cycle() }
+                    SettingRow("Economia de dados no 4G: " + if (com.aurora.music.Economia.enabled) "Ligada" else "Desligada", Icons.Rounded.DataSaverOn) { com.aurora.music.Economia.toggle() }
                 }
-                SettingRow("Modo TV (horizontal e controle remoto): ${Tv.label()}", Icons.Rounded.Movie) { Tv.cycle(ctx) }
-                var lastOn by remember { mutableStateOf(LastChannel.autoOpen(ctx)) }
-                SettingRow("Abrir no último canal: " + if (lastOn) "Ligado" else "Desligado", Icons.Rounded.Movie) { LastChannel.toggle(ctx); lastOn = !lastOn }
-                SettingRow("Modo leve (TV antiga): " + com.aurora.music.Leve.label(), Icons.Rounded.Movie) { com.aurora.music.Leve.cycle() }
-                SettingRow("Economia de dados no 4G: " + if (com.aurora.music.Economia.enabled) "Ligada" else "Desligada", Icons.Rounded.Movie) { com.aurora.music.Economia.toggle() }
-                SettingRow(if (com.aurora.music.ui.cloud.XboxAccount.connected) "Games: desconectar conta Microsoft" else "Games: entrar com Microsoft", Icons.Rounded.Movie) {
-                    if (com.aurora.music.ui.cloud.XboxAccount.connected) com.aurora.music.ui.cloud.XboxAccount.set(ctx, false) else showXbox = true
-                }
-                SettingRow("Equalizador", Icons.Rounded.Equalizer) { onDismiss(); onEqualizer() }
-                SettingRow("Temporizador de sono", Icons.Rounded.Bedtime) { onDismiss(); onSleep() }
-                SettingRow("Estatísticas", Icons.Rounded.Equalizer) { onDismiss(); onStats() }
-                SettingRow("Fila de reprodução", Icons.Rounded.QueueMusic) { showQueue = true }
-                SettingRow("Velocidade e ferramentas", Icons.Rounded.Speed) { showTools = true }
-                SettingRow("Backup das configurações", Icons.Rounded.Backup) { exportLauncher.launch("panda-play-backup.json") }
-                SettingRow("Restaurar backup", Icons.Rounded.Restore) { importLauncher.launch(arrayOf("application/json", "*/*")) }
-                SettingRow("Restaurar visual padrão", Icons.Rounded.Refresh) {
-                    com.aurora.music.ui.theme.AppAppearance.setAccent(0)
-                    com.aurora.music.ui.theme.AppAppearance.setAmoled(false)
-                    com.aurora.music.ambient.AmbientSettings.setWallpaper(com.aurora.music.ambient.AmbientWallpaper.COVER)
-                    com.aurora.music.ambient.AmbientSettings.setAccent(0)
-                    com.aurora.music.ambient.AmbientSettings.setDim(0.35f)
-                    com.aurora.music.ambient.AmbientSettings.setClockScale(1f)
-                    com.aurora.music.ambient.AmbientSettings.setParticles(true)
-                    android.widget.Toast.makeText(ctx, "Visual restaurado", android.widget.Toast.LENGTH_SHORT).show()
+                Grupo("Contas e backup") {
+                    SettingRow(if (com.aurora.music.ui.cloud.XboxAccount.connected) "Games: desconectar Microsoft" else "Games: entrar com Microsoft", Icons.Rounded.SportsEsports) {
+                        if (com.aurora.music.ui.cloud.XboxAccount.connected) com.aurora.music.ui.cloud.XboxAccount.set(ctx, false) else showXbox = true
+                    }
+                    SettingRow("Backup das configurações", Icons.Rounded.Backup) { exportLauncher.launch("panda-play-backup.json") }
+                    SettingRow("Restaurar backup", Icons.Rounded.Restore) { importLauncher.launch(arrayOf("application/json", "*/*")) }
                 }
             }
         },
@@ -802,6 +846,14 @@ private fun SettingsDialog(
     )
     if (showQueue) QueueDialog { showQueue = false }
     if (showTools) PlaybackToolsDialog { showTools = false }
+}
+
+@Composable
+private fun Grupo(titulo: String, conteudo: @Composable () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .06f)).padding(12.dp)) {
+        Text(titulo, color = Sp.Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        conteudo()
+    }
 }
 
 @Composable

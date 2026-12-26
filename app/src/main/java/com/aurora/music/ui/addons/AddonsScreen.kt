@@ -602,7 +602,6 @@ private fun Settings(onBack: () -> Unit) {
             Text(ok, color = Sp.Dim)
         }
         item { SyncSettings() }
-        item { ProfileSettings() }
         item { BackupSettings() }
         item {
             Heading("Avisos")

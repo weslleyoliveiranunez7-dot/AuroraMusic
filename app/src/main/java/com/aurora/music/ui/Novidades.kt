@@ -513,7 +513,7 @@ fun VinhetaFilme(onFim: () -> Unit) {
     val context = LocalContext.current
     val fim by rememberUpdatedState(onFim)
     var t by remember { mutableFloatStateOf(0f) }
-    val infantil = remember { ProfileUi.area == "kids" || ProfileUi.isKids(context, com.aurora.music.ui.addons.Profiles.current) }
+    val infantil = remember { ProfileUi.area == "kids" }
     val foco = remember { FocusRequester() }
 
     var som by remember { mutableStateOf<AudioTrack?>(null) }

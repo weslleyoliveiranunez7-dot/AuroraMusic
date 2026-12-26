@@ -29,84 +29,31 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-// Nuvio etapa 7: perfis, downloads e backup. Tudo neste arquivo.
+// Nuvio etapa 7: arquivos de dados, downloads e backup. Tudo neste arquivo.
 
 // ---------------------------------------------------------------- perfis
 
-data class Profile(val id: String, val name: String)
-
 /**
- * Cada perfil tem seus próprios addons, biblioteca, contas Trakt/Simkl, chaves e downloads.
- * O perfil "main" usa os arquivos de antes, então nada do que já existe se perde.
+ * Nomes dos arquivos de dados. Não há mais troca de perfil: quem já usava um perfil continua nos mesmos
+ * arquivos ("current" salvo), então nada se perde.
  */
 object Profiles {
-    private var prefs: SharedPreferences? = null
-    var list by mutableStateOf(listOf(Profile("main", "Principal")))
+    var current = "main"
         private set
-    var current by mutableStateOf("main")
-        private set
+    private var lido = false
 
-    private val bases = listOf("addons", "library", "extras_keys", "sync_accounts", "servers", "downloads")
     val backupBases = listOf("addons", "library", "extras_keys", "sync_accounts", "servers", "desejos") // downloads são do aparelho
 
     fun init(context: Context) {
-        if (prefs != null) return
-        val p = context.applicationContext.getSharedPreferences("profiles", Context.MODE_PRIVATE)
-        prefs = p
-        val saved = runCatching {
-            val a = JSONArray(p.getString("list", "[]"))
-            (0 until a.length()).map { a.getJSONObject(it) }.map { Profile(it.getString("id"), it.getString("name")) }
-        }.getOrDefault(emptyList())
-        list = if (saved.any { it.id == "main" }) saved else listOf(Profile("main", "Principal")) + saved
-        current = p.getString("current", "main").orEmpty().let { c -> if (list.any { it.id == c }) c else "main" }
-    }
-
-    private fun save() {
-        val a = JSONArray(list.map { JSONObject().put("id", it.id).put("name", it.name) })
-        prefs?.edit()?.putString("list", a.toString())?.putString("current", current)?.apply()
+        if (lido) return
+        lido = true
+        current = context.applicationContext.getSharedPreferences("profiles", Context.MODE_PRIVATE).getString("current", "main") ?: "main"
     }
 
     fun name(base: String, id: String = current) = if (id == "main") base else "${base}_$id"
 
     /** Todos os arquivos de configuração que entram no backup. */
-    fun backupNames() = listOf("profiles") + list.flatMap { p -> backupBases.map { name(it, p.id) } }
-
-    private fun reloadAll(context: Context) {
-        AddonStore.reload(context)
-        LibraryStore.reload(context)
-        Extras.reload(context)
-        Sync.reload(context)
-        Servers.reload(context)
-        Downloads.reload(context)
-    }
-
-    fun switchTo(context: Context, id: String) {
-        if (list.none { it.id == id }) return
-        current = id
-        save()
-        reloadAll(context)
-    }
-
-    fun create(context: Context, label: String) {
-        val id = "p${System.currentTimeMillis()}"
-        list = list + Profile(id, label.trim().ifEmpty { "Perfil" })
-        switchTo(context, id)
-    }
-
-    fun rename(id: String, label: String) {
-        list = list.map { if (it.id == id) it.copy(name = label.trim().ifEmpty { it.name }) else it }
-        save()
-    }
-
-    fun delete(context: Context, id: String) {
-        if (id == "main") return
-        if (current == id) switchTo(context, "main")
-        Downloads.purge(context, id)
-        context.applicationContext.deleteDatabase(com.aurora.music.data.AppDatabase.fileName(id))
-        list = list.filter { it.id != id }
-        save()
-        bases.forEach { context.applicationContext.deleteSharedPreferences(name(it, id)) }
-    }
+    fun backupNames() = listOf("profiles") + backupBases.map { name(it) }
 }
 
 // ---------------------------------------------------------------- downloads
@@ -192,11 +139,6 @@ object Downloads {
         persist()
     }
 
-    /** Apaga os downloads de um perfil que está sendo removido (não é o perfil atual). */
-    fun purge(context: Context, profileId: String) {
-        val p = context.applicationContext.getSharedPreferences(Profiles.name("downloads", profileId), Context.MODE_PRIVATE)
-        parse(p).forEach { runCatching { manager(context).remove(it.dmId) } }
-    }
 }
 
 @Composable
@@ -314,29 +256,6 @@ object Backup {
 // ---------------------------------------------------------------- telas de ajustes
 
 @Composable
-fun ProfileSettings() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var label by remember { mutableStateOf("") }
-    // perfil novo começa sem addons: instala o Cinemeta de novo
-    fun afterSwitch() {
-        scope.launch { runCatching { AddonStore.installDefaults() } }
-    }
-    Title("Perfis")
-    Text("Cada perfil tem seus addons, biblioteca, contas Trakt/Simkl, chaves e baixados.", color = Sp.Dim, fontSize = 12.sp)
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-        items(Profiles.list, key = { it.id }) { p ->
-            OChip(p.name, p.id == Profiles.current) { Profiles.switchTo(context, p.id); afterSwitch() }
-        }
-    }
-    OutlinedTextField(label, { label = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nome do novo perfil") })
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = { Profiles.create(context, label); label = ""; afterSwitch() }, enabled = label.isNotBlank()) { Text("Criar perfil") }
-        if (Profiles.current != "main") com.aurora.music.ui.Deslizar("Deslize para apagar este perfil") { Profiles.delete(context, Profiles.current) }
-    }
-}
-
-@Composable
 fun BackupSettings() {
     val context = LocalContext.current
     var status by remember { mutableStateOf("") }
@@ -348,7 +267,7 @@ fun BackupSettings() {
             .getOrElse { "Arquivo de backup inválido." }
     }
     Title("Backup")
-    Text("Salva addons, biblioteca, o que está assistindo, perfis, contas e chaves (o arquivo tem suas chaves: guarde com cuidado). Baixados não entram.", color = Sp.Dim, fontSize = 12.sp)
+    Text("Salva addons, biblioteca, o que está assistindo, contas e chaves (o arquivo tem suas chaves: guarde com cuidado). Baixados não entram.", color = Sp.Dim, fontSize = 12.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(onClick = { export.launch("panda-backup.json") }) { Text("Salvar backup") }
         Button(onClick = { import.launch(arrayOf("*/*")) }) { Text("Restaurar backup") }
