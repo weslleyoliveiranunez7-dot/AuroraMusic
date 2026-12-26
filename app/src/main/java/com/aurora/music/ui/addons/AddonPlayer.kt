@@ -217,7 +217,7 @@ fun AddonPlayer(req: PlayRequest, onClose: () -> Unit) {
                 TextButton(onClick = onClose) { Text("‹ Voltar", color = Color.White) }
                 Text(req.title, color = Color.White, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 Row(Modifier.weight(3f, fill = false).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-                    com.aurora.music.ui.CastButton(req.stream.url, req.title, { player.pause() }) { player.currentPosition }
+                                com.aurora.music.ui.CastButton(req.stream.url, req.title, { player.pause() }, { player.currentPosition })
                     if (req.next.isNotEmpty()) TextButton(onClick = { episodios = true }) { Text("Episódios", color = Color.White) }
                     TextButton(onClick = { player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0)) }) { Text("−10s", color = Color.White) }
                     TextButton(onClick = { player.seekTo(player.currentPosition + 10_000) }) { Text("+10s", color = Color.White) }

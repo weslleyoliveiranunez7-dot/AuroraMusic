@@ -18,6 +18,11 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -132,27 +137,33 @@ fun MiniPlayer(
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
         Mascote(if (state.isPlaying) Humor.DANCANDO else Humor.DORMINDO, 32.dp, Modifier.offset(x = (maxWidth - 32.dp) * fraction))
     }
-    Box(Modifier.fillMaxWidth().height(58.dp).background(bg).clickable(onClick = onOpen)) {
-        Row(Modifier.fillMaxSize().padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TrackArtwork(track, 44.dp, 4.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(state.title ?: "Faixa sem título", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(state.artist ?: "Artista desconhecido", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            IconButton(onClick = onFavorite, modifier = Modifier.pulso(isFavorite)) {
-                Icon(
-                    if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    if (isFavorite) "Remover dos favoritos" else "Favoritar",
-                    tint = if (isFavorite) Sp.Green else Color.White,
-                )
-            }
-            IconButton(onClick = onToggle) {
-                TrocaIcone(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", Color.White)
-            }
+    val capsula = RoundedCornerShape(32.dp)
+    Row(
+        Modifier.padding(horizontal = 12.dp).fillMaxWidth().height(64.dp).clip(capsula).background(bg)
+            .border(1.dp, Color.White.copy(alpha = .12f), capsula).clickable(onClick = onOpen).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.CircularProgressIndicator(
+                progress = { fraction }, modifier = Modifier.fillMaxSize(), color = Color(0xFFE50914),
+                strokeWidth = 2.5.dp, trackColor = Color.White.copy(alpha = .15f),
+            )
+            TrackArtwork(track, 42.dp, 21.dp)
         }
-        Box(Modifier.align(Alignment.TopStart).fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.2f))) {
-            Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Color(0xFFE50914)))
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(state.title ?: "Faixa sem título", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(state.artist ?: "Artista desconhecido", color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        IconButton(onClick = onFavorite, modifier = Modifier.pulso(isFavorite)) {
+            Icon(
+                if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                if (isFavorite) "Remover dos favoritos" else "Favoritar",
+                tint = if (isFavorite) Sp.Green else Color.White,
+            )
+        }
+        Box(Modifier.size(46.dp).clip(CircleShape).background(Color.White).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
+            TrocaIcone(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", Color.Black)
         }
     }
 }
@@ -268,10 +279,14 @@ private fun Content(
             val side = minOf(maxWidth, maxHeight)
             Box(
                 Modifier.size(side).graphicsLayer { scaleX = scale; scaleY = scale }
-                    .shadow(12.dp, RoundedCornerShape(8.dp)).clip(RoundedCornerShape(8.dp)).background(Sp.Chip),
+                    .then(
+                        if (EstiloPlayer.atual == "Capa" || OnlineSettings.videoMode) Modifier.shadow(24.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(Sp.Chip)
+                        else Modifier
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Crossfade(targetState = cover?.image, animationSpec = tween(300), label = "cover") { img ->
+                if (EstiloPlayer.atual != "Capa") ArteEstilizada(cover?.image, state.isPlaying, accent)
+                else Crossfade(targetState = cover?.image, animationSpec = tween(300), label = "cover") { img ->
                     if (img != null) {
                         Image(img, "Capa do álbum", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     } else {
@@ -333,13 +348,13 @@ private fun Content(
             IconButton(onClick = onShuffle, modifier = Modifier.tvFocus()) {
                 Icon(Icons.Rounded.Shuffle, "Aleatório", tint = if (state.shuffle) Sp.Green else Color.White)
             }
-            IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp).tvFocus()) {
+            IconButton(onClick = onPrevious, modifier = Modifier.size(56.dp).tvFocus().clip(CircleShape).background(Color.White.copy(alpha = .12f))) {
                 Icon(Icons.Rounded.SkipPrevious, "Faixa anterior", tint = Color.White, modifier = Modifier.size(40.dp))
             }
-            Box(Modifier.size(68.dp).focusRequester(play).tvFocus().clip(CircleShape).background(Color.White).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(96.dp, 68.dp).focusRequester(play).tvFocus().clip(RoundedCornerShape(34.dp)).background(Color.White).clickable(onClick = onToggle), contentAlignment = Alignment.Center) {
                 TrocaIcone(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (state.isPlaying) "Pausar" else "Tocar", Color.Black, modifier = Modifier.size(40.dp))
             }
-            IconButton(onClick = onNext, modifier = Modifier.size(56.dp).tvFocus()) {
+            IconButton(onClick = onNext, modifier = Modifier.size(56.dp).tvFocus().clip(CircleShape).background(Color.White.copy(alpha = .12f))) {
                 Icon(Icons.Rounded.SkipNext, "Próxima faixa", tint = Color.White, modifier = Modifier.size(40.dp))
             }
             IconButton(onClick = onRepeat, modifier = Modifier.tvFocus()) {
@@ -351,6 +366,8 @@ private fun Content(
             }
         }
 
+        AtalhosPlayer()
+
         // Rodapé
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Pill("Letras", Icons.Rounded.Subject, onLyrics)
@@ -360,7 +377,15 @@ private fun Content(
 
     BoxWithConstraints(
         Modifier.fillMaxSize()
-            .background(Brush.verticalGradient(0f to top, 0.7f to Sp.Bg, 1f to Sp.Bg))
+            .background(Sp.Bg).clipToBounds()
+            // capa miniatura esticada vira um fundo desfocado, sem custo de blur
+            .drawBehind {
+                cover?.soft?.let {
+                    val lado = maxOf(size.width, size.height).toInt()
+                    drawImage(it, dstOffset = IntOffset((size.width.toInt() - lado) / 2, (size.height.toInt() - lado) / 2), dstSize = IntSize(lado, lado))
+                }
+                drawRect(Brush.verticalGradient(listOf(top.copy(alpha = .55f), Sp.Bg.copy(alpha = .7f), Sp.Bg.copy(alpha = .96f))))
+            }
             .pointerInput(Unit) { detectTapGestures { } } // não deixa toques passarem para trás
             .statusBarsPadding().navigationBarsPadding().padding(horizontal = if (tv) 48.dp else 24.dp),
     ) {

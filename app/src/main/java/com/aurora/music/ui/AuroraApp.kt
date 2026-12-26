@@ -283,6 +283,8 @@ fun AuroraApp(
             }
         }
     }
+    JanelaImportar(repository)
+    com.aurora.music.ui.dj.JanelaDj(tracks)
     BackHandler(enabled = !showNow && (tab != 0 || openPlaylistId != null || openSmartId != null)) {
         if (openPlaylistId != null) openPlaylistId = null
         else if (openSmartId != null) openSmartId = null
@@ -350,6 +352,8 @@ fun AuroraApp(
                         OChip("Retrospectiva", false) { retro = true }
                         OChip("Curtidas", tab == 2 && chip == 1) { chip = 1; openPlaylistId = null; openSmartId = null; tab = 2 }
                         OChip("Histórico", tab == 2 && chip == 3) { chip = 3; openPlaylistId = null; openSmartId = null; tab = 2 }
+                        OChip("Importar playlist", false) { ImportarPlaylist.aberto = true }
+                        OChip("DJ Studio", false) { com.aurora.music.ui.dj.DjStudio.aberto = true }
                     }
                 }
                 Box(Modifier.weight(1f).fillMaxWidth().then(if (subBar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier).entrada(tab)) {
@@ -670,15 +674,24 @@ fun AuroraApp(
 
 @Composable
 private fun BottomNav(items: List<NavTab>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().padding(top = 6.dp, bottom = 4.dp)) {
+    val forma = RoundedCornerShape(32.dp)
+    Row(
+        Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp)
+            .clip(forma).background(Color(0xF216161C))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = .22f), Color.White.copy(alpha = .04f))), forma)
+            .padding(6.dp),
+    ) {
         items.forEachIndexed { i, t ->
-            val color = if (i == selected) Color.White else Color(0xFF808080)
+            val ativo = i == selected
+            val color = if (ativo) Color.White else Color(0xFF8E8E98)
+            val fundo by androidx.compose.animation.animateColorAsState(if (ativo) Color.White.copy(alpha = .14f) else Color.Transparent, label = "aba")
             Column(
-                Modifier.weight(1f).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }.padding(vertical = 4.dp),
+                Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(fundo)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }.padding(vertical = 7.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Icon(t.icon, null, tint = color, modifier = Modifier.size(23.dp))
-                Text(t.label, color = color, fontSize = 10.sp, maxLines = 1)
+                Icon(t.icon, t.label, tint = color, modifier = Modifier.size(22.dp))
+                Text(t.label, color = color, fontSize = 10.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }

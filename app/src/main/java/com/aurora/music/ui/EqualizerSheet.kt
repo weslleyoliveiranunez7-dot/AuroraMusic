@@ -150,6 +150,7 @@ private fun SheetContent(accent: Color, onDismiss: () -> Unit) {
             }
         }
 
+        Column(Modifier.horizontalScroll(rememberScrollState())) { Column(Modifier.width(660.dp)) {
         // Valores em dB
         Spacer(Modifier.height(20.dp))
         Row(Modifier.fillMaxWidth()) {
@@ -198,6 +199,7 @@ private fun SheetContent(accent: Color, onDismiss: () -> Unit) {
                 )
             }
         }
+        } }
 
         // Pré-amp
         Spacer(Modifier.height(20.dp))

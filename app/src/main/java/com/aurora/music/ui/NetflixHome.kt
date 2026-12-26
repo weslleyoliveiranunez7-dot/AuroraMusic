@@ -129,6 +129,7 @@ fun HomeScreen(
                 } }
             }
         }
+        if (aba <= 1) item { AcessoRapido((recent + tracks.sortedByDescending { Avaliacao.nota(it) }).distinctBy { it.id }.take(27), largo, onPlay) }
         if (aba <= 1) item {
             if (largo) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlayerCartao(tracks, recent, onPlay, onOpenPlayer, Modifier.weight(1.6f).peso())
@@ -359,7 +360,7 @@ private fun Shelf(title: String, list: List<Track>, selo: Int = 0, onPlay: (List
 
 /** Capa quadrada recortada para preencher um retângulo. */
 @Composable
-private fun Cropped(track: Track?, width: Dp, height: Dp) {
+internal fun Cropped(track: Track?, width: Dp, height: Dp) {
     Box(Modifier.size(width, height).clipToBounds(), contentAlignment = Alignment.Center) {
         val side = max(width, height)
         Box(Modifier.requiredSize(side)) { TrackArtwork(track, side, 0.dp) }

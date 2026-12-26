@@ -32,6 +32,7 @@ class AudioEffectsEngine(
     private val scope: CoroutineScope,
 ) {
     private var equalizer: Equalizer? = null
+    private var dinamico: android.media.audiofx.DynamicsProcessing? = null
     private var loudness: LoudnessEnhancer? = null
     private var effectSession = C.AUDIO_SESSION_ID_UNSET
 
@@ -81,9 +82,11 @@ class AudioEffectsEngine(
         }
         val session = player.audioSessionId
         if (session == C.AUDIO_SESSION_ID_UNSET) return
-        if (equalizer == null || session != effectSession) {
+        if ((equalizer == null && dinamico == null) || session != effectSession) {
             releaseEffects()
-            equalizer = runCatching { Equalizer(0, session).also { it.setEnabled(true) } }.getOrNull()
+            dinamico = criarDinamico(session)
+            // aparelhos antigos (ou que recusam) ficam com o equalizador comum
+            if (dinamico == null) equalizer = runCatching { Equalizer(0, session).also { it.setEnabled(true) } }.getOrNull()
             loudness = runCatching { LoudnessEnhancer(session) }.getOrNull()
             effectSession = session
         }
@@ -97,7 +100,30 @@ class AudioEffectsEngine(
         }
     }
 
+    private fun criarDinamico(session: Int): android.media.audiofx.DynamicsProcessing? {
+        if (android.os.Build.VERSION.SDK_INT < 28) return null
+        return runCatching {
+            val config = android.media.audiofx.DynamicsProcessing.Config.Builder(
+                android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                2, true, AudioSettings.BAND_COUNT, false, 0, false, 0, true,
+            ).build()
+            android.media.audiofx.DynamicsProcessing(0, session, config).also { it.setEnabled(true) }
+        }.getOrNull()
+    }
+
     private fun applyBands(s: AudioSettingsState) {
+        val d = dinamico
+        if (d != null && android.os.Build.VERSION.SDK_INT >= 28) {
+            val f = AudioSettings.BAND_FREQS
+            runCatching {
+                for (i in f.indices) {
+                    // o limite de cada banda fica no meio do caminho até a próxima
+                    val corte = if (i < f.lastIndex) kotlin.math.sqrt(f[i].toFloat() * f[i + 1]) else 20_000f
+                    d.setPreEqBandAllChannelsTo(i, android.media.audiofx.DynamicsProcessing.EqBand(true, corte, s.bands[i]))
+                }
+            }
+            return
+        }
         val eq = equalizer ?: return
         runCatching {
             val range = eq.bandLevelRange
@@ -114,6 +140,8 @@ class AudioEffectsEngine(
     }
 
     private fun releaseEffects() {
+        if (android.os.Build.VERSION.SDK_INT >= 28) runCatching { dinamico?.release() }
+        dinamico = null
         runCatching { equalizer?.release() }
         runCatching { loudness?.release() }
         equalizer = null

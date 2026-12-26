@@ -30,23 +30,24 @@ data class AudioSettingsState(
  * reais de cada aparelho por interpolação de frequência. Assim presets e ajustes valem em qualquer celular.
  */
 object AudioSettings {
-    const val BAND_COUNT = 5
-    val BAND_FREQS = intArrayOf(60, 230, 910, 3600, 14000)
+    const val BAND_COUNT = 15
+    val BAND_FREQS = intArrayOf(25, 40, 63, 100, 160, 250, 400, 630, 1000, 1600, 2500, 4000, 6300, 10000, 16000)
+    private val ANTIGAS = intArrayOf(60, 230, 910, 3600, 14000)
     const val MAX_DB = 12f
     const val MAX_FADE_SEC = 10
     const val CUSTOM_ID = "custom"
 
     val presets: List<EqPreset> = listOf(
-        EqPreset("flat", "Plano", listOf(0f, 0f, 0f, 0f, 0f)),
-        EqPreset("bass", "Graves", listOf(6f, 4f, 0f, 0f, 0f)),
-        EqPreset("treble", "Agudos", listOf(0f, 0f, 0f, 3f, 6f)),
-        EqPreset("rock", "Rock", listOf(4f, 2f, -2f, 3f, 5f)),
-        EqPreset("pop", "Pop", listOf(-1f, 2f, 4f, 2f, -1f)),
-        EqPreset("electronic", "Eletrônica", listOf(5f, 3f, -1f, 2f, 4f)),
-        EqPreset("hiphop", "Hip-Hop", listOf(5f, 4f, 0f, 1f, 3f)),
-        EqPreset("jazz", "Jazz", listOf(3f, 1f, -1f, 2f, 3f)),
-        EqPreset("classical", "Clássica", listOf(3f, 2f, -1f, 2f, 3f)),
-        EqPreset("vocal", "Vocal", listOf(-2f, 0f, 3f, 3f, 1f)),
+        EqPreset("flat", "Plano", expandir(listOf(0f, 0f, 0f, 0f, 0f))),
+        EqPreset("bass", "Graves", expandir(listOf(6f, 4f, 0f, 0f, 0f))),
+        EqPreset("treble", "Agudos", expandir(listOf(0f, 0f, 0f, 3f, 6f))),
+        EqPreset("rock", "Rock", expandir(listOf(4f, 2f, -2f, 3f, 5f))),
+        EqPreset("pop", "Pop", expandir(listOf(-1f, 2f, 4f, 2f, -1f))),
+        EqPreset("electronic", "Eletrônica", expandir(listOf(5f, 3f, -1f, 2f, 4f))),
+        EqPreset("hiphop", "Hip-Hop", expandir(listOf(5f, 4f, 0f, 1f, 3f))),
+        EqPreset("jazz", "Jazz", expandir(listOf(3f, 1f, -1f, 2f, 3f))),
+        EqPreset("classical", "Clássica", expandir(listOf(3f, 2f, -1f, 2f, 3f))),
+        EqPreset("vocal", "Vocal", expandir(listOf(-2f, 0f, 3f, 3f, 1f))),
     )
 
     private const val PREFS = "aurora_audio"
@@ -95,21 +96,23 @@ object AudioSettings {
 
     // ---------- Utilitário usado pelo motor e pela UI ----------
 
-    /** Ganho (dB) na frequência [hz], interpolando as 5 bandas em escala logarítmica. */
-    fun gainAtFrequency(hz: Float, bands: List<Float>): Float {
-        if (bands.size != BAND_COUNT) return 0f
-        if (hz <= BAND_FREQS.first()) return bands.first()
-        if (hz >= BAND_FREQS.last()) return bands.last()
-        for (i in 0 until BAND_COUNT - 1) {
-            val lo = BAND_FREQS[i].toFloat()
-            val hi = BAND_FREQS[i + 1].toFloat()
-            if (hz <= hi) {
-                val t = (ln(hz) - ln(lo)) / (ln(hi) - ln(lo))
-                return bands[i] + (bands[i + 1] - bands[i]) * t
-            }
+    /** Ganho (dB) na frequência [hz], interpolando as bandas em escala logarítmica. */
+    fun gainAtFrequency(hz: Float, bands: List<Float>): Float =
+        if (bands.size != BAND_COUNT) 0f else interpolar(hz, BAND_FREQS, bands)
+
+    private fun interpolar(hz: Float, freqs: IntArray, ganhos: List<Float>): Float {
+        if (hz <= freqs.first()) return ganhos.first()
+        for (i in 0 until freqs.size - 1) {
+            val lo = freqs[i].toFloat()
+            val hi = freqs[i + 1].toFloat()
+            if (hz <= hi) return ganhos[i] + (ganhos[i + 1] - ganhos[i]) * (ln(hz) - ln(lo)) / (ln(hi) - ln(lo))
         }
-        return 0f
+        return ganhos.last()
     }
+
+    /** Converte um ajuste antigo de 5 bandas para as 15 atuais (passos de 0,5 dB). */
+    private fun expandir(g: List<Float>): List<Float> =
+        BAND_FREQS.map { (interpolar(it.toFloat(), ANTIGAS, g) * 2f).roundToInt() / 2f }
 
     // ---------- Interno ----------
 
@@ -133,6 +136,7 @@ object AudioSettings {
         val bands = p.getString("bands", null)
             ?.split(",")
             ?.mapNotNull { it.toFloatOrNull() }
+            ?.let { if (it.size == ANTIGAS.size) expandir(it) else it }
             ?.takeIf { it.size == BAND_COUNT }
             ?.map { it.coerceIn(-MAX_DB, MAX_DB) }
             ?: List(BAND_COUNT) { 0f }
