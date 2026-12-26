@@ -21,6 +21,9 @@ object Dlna {
                 val msg = "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: $SERVICO\r\n\r\n".toByteArray()
                 val destino = InetAddress.getByName("239.255.255.250")
                 repeat(2) { s.send(DatagramPacket(msg, msg.size, destino, 1900)) }
+                // alguns receptores (ex.: eHomeMediaCenter antigos) só respondem à busca por "MediaRenderer"
+                val outra = String(msg).replace(SERVICO, "urn:schemas-upnp-org:device:MediaRenderer:1").toByteArray()
+                s.send(DatagramPacket(outra, outra.size, destino, 1900))
                 val fim = System.currentTimeMillis() + 4_000
                 val buf = ByteArray(2048)
                 while (System.currentTimeMillis() < fim) {

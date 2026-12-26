@@ -36,7 +36,7 @@ private var noAr by mutableStateOf<Dlna.Aparelho?>(null)
 /** Botão que manda o vídeo atual para um Chromecast. Só links http. */
 @Suppress("DEPRECATION")
 @Composable
-fun CastButton(url: String, title: String, onSent: () -> Unit = {}, position: () -> Long = { 0L }, tipo: String? = null) {
+fun CastButton(url: String, title: String, onSent: () -> Unit = {}, position: () -> Long = { 0L }, tipo: String? = null, headers: Map<String, String> = emptyMap()) {
     if (!url.startsWith("http")) return
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -104,7 +104,12 @@ fun CastButton(url: String, title: String, onSent: () -> Unit = {}, position: ()
     fun enviarDlna(a: Dlna.Aparelho) {
         val onde = position()
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { Dlna.tocar(a, url, title, type, onde) }
+            val ok = withContext(Dispatchers.IO) {
+                // TVs antigas não abrem HTTPS: o celular repassa. Listas (HLS/DASH) vão direto.
+                val direto = ServidorLocal.ehMeu(url) || type == "application/x-mpegURL" || type == "application/dash+xml"
+                val link = if (direto) url else ServidorLocal.publicar(context, android.net.Uri.parse(url), type, headers)?.first ?: url
+                Dlna.tocar(a, link, title, type, onde)
+            }
             if (ok) {
                 prefs.edit().putString("ultimo", a.nome).apply()
                 controle = a

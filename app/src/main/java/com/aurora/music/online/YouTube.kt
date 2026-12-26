@@ -18,7 +18,7 @@ data class OnlineTrack(val id: String, val title: String, val artist: String, va
     }
 }
 
-class Streams(val audio: String, val video: String?, val expiresAt: Long)
+class Streams(val audio: String, val video: String?, val expiresAt: Long, val muxed: String? = null)
 
 /**
  * Porte do youtube.lua do NewTube: pergunta à API interna do YouTube como se fosse um app (VisionOS / Android VR / iOS),
@@ -331,7 +331,11 @@ object YouTube {
         if (!linkWorks(audio)) return null
         val expire = Regex("[?&]expire=(\\d+)").find(audio)?.groupValues?.get(1)?.toLongOrNull()?.times(1000)
             ?: (System.currentTimeMillis() + 3 * 3_600_000L)
-        return Streams(audio, video, expire)
+        val prontos = r.optJSONObject("streamingData")?.optJSONArray("formats")
+        val muxed = (0 until (prontos?.length() ?: 0)).mapNotNull { prontos?.optJSONObject(it) }
+            .firstOrNull { it.optString("mimeType").startsWith("video/mp4") && it.optString("url").isNotEmpty() }
+            ?.optString("url")
+        return Streams(audio, video, expire, muxed)
     }
 
     private fun linkWorks(url: String): Boolean = runCatching {
