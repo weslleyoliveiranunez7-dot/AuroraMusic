@@ -125,10 +125,8 @@ fun CloudGamesScreen(onPlay: () -> Unit) {
         Column(Modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
                 Text("Jogos", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
-                Text("Jogos de navegador e Xbox na nuvem", color = Sp.Dim, fontSize = 13.sp)
+                Text("Xbox na nuvem", color = Sp.Dim, fontSize = 13.sp)
             }
-            com.aurora.music.ui.AreaGamer()
-            Spacer(Modifier.height(18.dp))
             Column(
                 Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF14A014), Color(0xFF0A3D0A))))

@@ -80,7 +80,7 @@ fun BuscaGeral(
         if (q.length < 2) return@LaunchedEffect
         delay(300)
         if (IptvStore.profile.ready) channels = runCatching { IptvStore.load(Kind.LIVE) }.getOrDefault(emptyList())
-            .filter { it.name.contains(q, true) && it.url != null }.take(15)
+            .filter { it.url != null && com.aurora.music.library.combina(com.aurora.music.library.limpar(it.name), q) }.take(15)
         for (a in AddonStore.addons) for (c in a.catalogs.filter { it.search }) {
             videos = (videos + runCatching { AddonStore.catalog(a, c, q) }.getOrDefault(emptyList()).take(10)).distinctBy { it.id }
         }
@@ -88,11 +88,24 @@ fun BuscaGeral(
 
     val locais = if (q.length < 2) emptyList() else tracks.filter { com.aurora.music.library.combina(it.searchKey, q) }.take(20)
     val (online, buscando) = buscaOnline(if (mine) "" else q)
-    val music = if (mine) favorites else juntar(locais, online)
-    val films = if (mine) LibraryStore.saved else videos
+    val music = if (mine) favorites else juntar(locais, online).take(3)
+    var video by remember { mutableStateOf<String?>(null) }
+    val clipes by produceState(emptyList<com.aurora.music.online.OnlineTrack>(), q) {
+        value = emptyList()
+        if (mine || q.length < 2) return@produceState
+        delay(450)
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.aurora.music.online.YouTube.searchVideos(q) }.getOrNull()
+        }.orEmpty().take(3)
+    }
+    val alvo = com.aurora.music.library.limpar(q)
+    val films = if (mine) LibraryStore.saved else videos.sortedBy { m ->
+        val n = com.aurora.music.library.limpar(m.name)
+        if (n == alvo) 0 else if (n.startsWith(alvo)) 1 else if (com.aurora.music.library.combina(n, q)) 2 else 3
+    }
     val tv = if (mine) Favs.list.filter { !it.game } else channels.map { Fav(false, it.name, it.url.orEmpty()) }
-    val games = if (mine) Favs.list.filter { it.game } else if (q.length < 2) emptyList()
-        else QUICK.filter { it.name.contains(q, true) }.map { Fav(true, it.name, "https://poki.com/br/g/${it.slug}") }
+    val games = if (mine) Favs.list.filter { it.game && "poki.com" !in it.url } else if (q.length < 2) emptyList()
+        else emptyList<Fav>()
 
     // antes de digitar: o primeiro catálogo que responder vira "Em alta"
     var emAlta by remember { mutableStateOf<List<Meta>>(emptyList()) }
@@ -108,7 +121,7 @@ fun BuscaGeral(
         carregando = false
     }
     val colunas = ((androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - if (Tv.active && !mine) 280 else 0) / 124).coerceAtLeast(3)
-    val nada = music.isEmpty() && films.isEmpty() && tv.isEmpty() && games.isEmpty()
+    val nada = clipes.isEmpty() && music.isEmpty() && films.isEmpty() && tv.isEmpty() && games.isEmpty()
 
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding().padding(horizontal = 16.dp)) {
@@ -145,13 +158,6 @@ fun BuscaGeral(
                     }
                 } else if (!mine && nada && buscando) item { Text("Procurando…", color = Color.Gray, modifier = Modifier.padding(top = 16.dp)) }
                 else if (!mine && nada) item { Text("Nada encontrado para \"$q\" ainda.", color = Color.Gray, modifier = Modifier.padding(top = 16.dp)) }
-                if (films.isNotEmpty()) item { Head("Filmes e séries") }
-                items(films.chunked(colunas)) { linha ->
-                    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        linha.forEach { m -> CapaSalva(m, Modifier.weight(1f).aspectRatio(2f / 3f)) { onVideo(m); onClose() } }
-                        repeat(colunas - linha.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
                 if (music.isNotEmpty()) item { Head("Músicas") }
                 items(music) { t ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -160,6 +166,15 @@ fun BuscaGeral(
                         SeloLocal(t)
                     }
                 }
+                if (films.isNotEmpty()) item { Head("Filmes e séries") }
+                items((if (mine) films else films.take(3)).chunked(colunas)) { linha ->
+                    Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        linha.forEach { m -> CapaSalva(m, Modifier.weight(1f).aspectRatio(2f / 3f)) { onVideo(m); onClose() } }
+                        repeat(colunas - linha.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                if (clipes.isNotEmpty()) item { Head("Vídeos") }
+                items(clipes) { v -> Row(Modifier.padding(vertical = 4.dp)) { Line("▶  ${v.title}") { video = v.id } } }
                 if (tv.isNotEmpty()) item { Head("Canais") }
                 items(tv) { f -> Row { Line(f.name, f) { onChannel(f.name, f.url); onClose() } } }
                 if (games.isNotEmpty()) item { Head("Jogos") }
@@ -167,6 +182,7 @@ fun BuscaGeral(
             }
             }
         }
+        video?.let { TrailerDialog(it) { video = null } }
         poki?.let { PokiPlayer(it, false) { poki = null } }
     }
 }

@@ -1,5 +1,6 @@
 package com.aurora.music.ui
 
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.graphics.ImageBitmap
@@ -67,6 +68,8 @@ fun HomeScreen(
     onMenu: () -> Unit = {},
 ) {
     var aba by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) } // 0 tudo, 1 música, 2 jogos, 3 desejos, 4 meu panda
+    var esportes by remember { mutableStateOf(false) }
+    if (esportes) EsportesMultiview { esportes = false }
     val largo = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     // "Em alta" mistura o que foi ouvido há pouco com o resto da biblioteca.
     val base = remember(tracks, recent) { (recent.take(4) + tracks.shuffled()).distinctBy { it.id }.take(12) }
@@ -123,13 +126,15 @@ fun HomeScreen(
         stickyHeader {
             LazyRow(Modifier.fillMaxWidth().background(if (presa) Color.Black.copy(alpha = .94f) else Color.Transparent).then(if (presa) Modifier.statusBarsPadding() else Modifier),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                itemsIndexed(listOf("Tudo", "Música", "Jogos", "Desejos", "Meu Panda")) { n, nome -> Capsula(nome, aba == n) { aba = n } }
+                items(listOf(0 to "Tudo", 5 to "Filmes", 1 to "Música", 2 to "Jogos", 4 to "Meu Panda")) { (n, nome) -> Capsula(nome, aba == n) { aba = n } }
+                item { Capsula("⚽ Esportes", false) { esportes = true } }
                 item { Capsula("🎲 Surpreenda-me", false) {
                     val sorteio = tracks.filter { Avaliacao.nota(it) != -1 }.shuffled()
                     if (sorteio.isNotEmpty()) onPlay(sorteio, 0)
                 } }
             }
         }
+        if (aba == 0 || aba == 5) item { InicioCinema() }
         if (aba <= 1) item { AcessoRapido((recent + tracks.sortedByDescending { Avaliacao.nota(it) }).distinctBy { it.id }.take(27), largo, onPlay) }
         if (aba <= 1) item {
             if (largo) Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -156,10 +161,8 @@ fun HomeScreen(
                 }
             }
             "Jogos" -> if (aba == 2) {
-                item { com.aurora.music.ui.cloud.PokiRow(false) }
                 if (com.aurora.music.ui.cloud.XboxAccount.connected) item { com.aurora.music.ui.cloud.GamesShelf() }
             }
-            "Desejos" -> if (aba == 0 || aba == 3) item { ListaDesejos() }
             "Músicas" -> if (aba <= 1) {
         if (aba == 0) item { InicioTudo(recent, tracks, onPlay) }
         item { topSection() }
@@ -370,7 +373,7 @@ private fun ContinueRow(recent: List<Track>, onPlay: (List<Track>, Int) -> Unit,
     RecentGames.init(context)
     var poki by remember { mutableStateOf<String?>(null) }
     val videos = LibraryStore.watching.take(6)
-    val games = RecentGames.list.take(4)
+    val games = RecentGames.list.filter { !it.poki }.take(4)
     val music = recent.take(8)
     val all: List<Any> = (0 until 8).flatMap { listOfNotNull<Any>(music.getOrNull(it), videos.getOrNull(it), games.getOrNull(it)) }
     if (all.isNotEmpty()) {
@@ -432,7 +435,7 @@ private fun ContinueRow(recent: List<Track>, onPlay: (List<Track>, Int) -> Unit,
     poki?.let { PokiPlayer(it, false) { poki = null } }
 }
 
-private val FILEIRAS = listOf("Continuar", "Músicas", "Top", "Porque você ouviu", "Rádio do artista", "Desejos", "Jogos")
+private val FILEIRAS = listOf("Continuar", "Músicas", "Top", "Porque você ouviu", "Rádio do artista", "Jogos")
 
 /** Uma frase do panda para cada hora do dia; sorteia outra cada vez que o início abre. */
 private fun saudacao() = saudacaoSazonal() ?: when (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)) {

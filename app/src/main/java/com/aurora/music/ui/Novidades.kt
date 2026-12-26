@@ -1227,7 +1227,7 @@ internal fun FileiraTrailers(tipo: String, onOpen: (Meta) -> Unit) {
 /** Toca o trailer no player oficial do YouTube. */
 @android.annotation.SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun TrailerDialog(id: String, onClose: () -> Unit) {
+internal fun TrailerDialog(id: String, onClose: () -> Unit) {
     val context = LocalContext.current
     androidx.compose.ui.window.Dialog(onClose, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding(), verticalArrangement = Arrangement.Center) {
