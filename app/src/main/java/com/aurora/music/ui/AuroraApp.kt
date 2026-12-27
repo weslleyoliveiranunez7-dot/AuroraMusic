@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SportsMma
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Radio
@@ -191,6 +192,7 @@ fun AuroraApp(
     var channel24 by remember { mutableStateOf(false) }
     var choosing by remember { mutableStateOf(false) }
     var party by remember { mutableStateOf(false) }
+    var disputa by remember { mutableStateOf(false) }
     var radioOpen by remember { mutableStateOf(false) }
     var iptvTitle by rememberSaveable { mutableStateOf("") }
     var iptvUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -558,6 +560,7 @@ fun AuroraApp(
                     ItemMenu("Anime", Icons.Rounded.Animation) { ProfileUi.area = "anime" },
                 ),
                 "Com a galera" to listOf(
+                    ItemMenu("Modo Disputa", Icons.Rounded.SportsMma) { disputa = true },
                     ItemMenu("Modo Festa", Icons.Rounded.Celebration) { party = true },
                     ItemMenu("Ouvir junto", Icons.Rounded.Headphones) { together = true },
                     ItemMenu("Retrospectiva", Icons.Rounded.AutoAwesome) { retro = true },
@@ -570,6 +573,7 @@ fun AuroraApp(
         ) { menu = false }
     }
     if (carro) ModoCarro(currentTrack, state, onToggle, onNext, onPrevious, { voice(it) }) { carro = false }
+    if (disputa) Disputa { disputa = false }
     if (choosing) Escolhe(
         onPick = { choosing = false; PendingResume.item = com.aurora.music.ui.addons.Progress(it, "", "", 0, 0); showIptv = false; tab = 5 },
         onClose = { choosing = false },
